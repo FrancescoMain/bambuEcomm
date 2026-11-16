@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { ImageOff, Star } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Input, Textarea } from "@/components/ui/Field";
@@ -154,6 +155,81 @@ export function OptionsSection({
           error={errors.stock}
           hint="Promemoria per te. Per toglierlo dalla vendita usa «Disponibile»."
         />
+      </div>
+    </SectionCard>
+  );
+}
+
+export function TiktokSection({
+  form,
+  set,
+  errors,
+}: {
+  form: ProductFormState;
+  set: SetField;
+  errors: FormErrors;
+}) {
+  return (
+    <SectionCard id="sezione-tiktok" title="TikTok Shop">
+      <div className="space-y-4">
+        <Switch
+          checked={form.suTiktok}
+          onChange={(v) => set("suTiktok", v)}
+          label="Vendi anche su TikTok Shop"
+          description="Il prodotto parte con il pulsante «Aggiorna su TikTok» nella pagina TikTok Shop."
+        />
+        {form.suTiktok && (
+          <>
+            {form.varianti.length > 0 && (
+              <p className="rounded-xl bg-orange-soft px-3 py-2 text-sm text-ink">
+                Per ora su TikTok vanno solo i prodotti senza varianti: questo verrà saltato.
+              </p>
+            )}
+            <Input
+              label="Peso del pacco (grammi)"
+              inputMode="numeric"
+              value={form.pesoGrammi}
+              onChange={(e) => set("pesoGrammi", e.target.value)}
+              placeholder="Es. 250"
+              error={errors.peso}
+              hint="Prodotto imballato: TikTok lo usa per calcolare la spedizione."
+            />
+            <div>
+              <div className="grid grid-cols-3 gap-3">
+                <Input
+                  label="Lunghezza"
+                  inputMode="decimal"
+                  value={form.lunghezzaCm}
+                  onChange={(e) => set("lunghezzaCm", e.target.value)}
+                  placeholder="30"
+                />
+                <Input
+                  label="Larghezza"
+                  inputMode="decimal"
+                  value={form.larghezzaCm}
+                  onChange={(e) => set("larghezzaCm", e.target.value)}
+                  placeholder="20"
+                />
+                <Input
+                  label="Altezza"
+                  inputMode="decimal"
+                  value={form.altezzaCm}
+                  onChange={(e) => set("altezzaCm", e.target.value)}
+                  placeholder="5"
+                />
+              </div>
+              <p className={cn("mt-1.5 text-xs", errors.misure ? "text-magenta-ink" : "text-ink-muted")}>
+                {errors.misure || "Misure del pacco pronto da spedire, in centimetri."}
+              </p>
+            </div>
+            <p className="text-sm text-ink-muted">
+              Su TikTok vanno anche prezzo, foto e «Pezzi in magazzino».{" "}
+              <Link href="/dashboard/tiktok" className="font-semibold text-brand-600 hover:underline">
+                Vai a TikTok Shop
+              </Link>
+            </p>
+          </>
+        )}
       </div>
     </SectionCard>
   );

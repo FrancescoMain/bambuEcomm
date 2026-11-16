@@ -13,6 +13,7 @@ import {
   LogOut,
   Mail,
   Menu,
+  Music2,
   Package,
   RotateCcw,
   Settings,
@@ -40,6 +41,7 @@ export const ADMIN_NAV = [
   { href: "/dashboard/newsletter", label: "Newsletter", icon: Mail },
   { href: "/dashboard/blog", label: "Blog", icon: FileText },
   { href: "/dashboard/import-prodotti", label: "Importa prodotti", icon: Upload },
+  { href: "/dashboard/tiktok", label: "TikTok Shop", icon: Music2 },
   { href: "/dashboard/impostazioni", label: "Impostazioni negozio", icon: Settings },
 ] as const;
 

@@ -34,6 +34,8 @@ const BULK_SUCCESS: Record<Exclude<BulkAction, "discount" | "removeDiscount" | "
   unavailable: (n) => (n === 1 ? "1 prodotto segnato come esaurito." : `${n.toLocaleString("it-IT")} prodotti segnati come esauriti.`),
   feature: (n) => `${pluralize(n, "prodotto messo", "prodotti messi")} in evidenza nella home.`,
   unfeature: (n) => `${pluralize(n, "prodotto tolto", "prodotti tolti")} dall'evidenza.`,
+  tiktok: (n) => `${pluralize(n, "prodotto scelto", "prodotti scelti")} per TikTok: completali e inviali da «TikTok Shop».`,
+  untiktok: (n) => `${pluralize(n, "prodotto tolto", "prodotti tolti")} da TikTok: al prossimo invio vanno a scorte zero.`,
 };
 
 export function ProductsPage() {
@@ -232,7 +234,9 @@ export function ProductsPage() {
         const change =
           action === "available" || action === "unavailable"
             ? { available: action === "available" }
-            : { inEvidenza: action === "feature" };
+            : action === "tiktok" || action === "untiktok"
+              ? { suTiktok: action === "tiktok" }
+              : { inEvidenza: action === "feature" };
         const res = await api<{ updated: number }>("/products/bulk", {
           method: "PATCH",
           body: { productIds: ids, ...change },

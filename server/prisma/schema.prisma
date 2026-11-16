@@ -61,6 +61,14 @@ model Product {
   etichettaPersonalizzazione String?
   /// Quantità massima acquistabile per ordine (null = nessun limite)
   maxPerOrdine               Int?
+  /// In vendita anche su TikTok Shop (inviato tramite Base.com)
+  suTiktok                   Boolean              @default(false)
+  /// Peso e misure del pacco: TikTok li chiede per la spedizione
+  pesoGrammi                 Int?
+  lunghezzaCm                Decimal?             @db.Decimal(6, 1)
+  larghezzaCm                Decimal?             @db.Decimal(6, 1)
+  altezzaCm                  Decimal?             @db.Decimal(6, 1)
+  tiktokSync                 TiktokSync?
   cartItems                  CartItem[]
   orderItems                 OrderItem[]
   varianti                   ProductVariantType[]
@@ -78,6 +86,27 @@ model Product {
 
 /// Scheda di una marca (logo e descrizione). I prodotti restano legati col campo testo
 /// `Product.marca`: la scheda si abbina tramite lo slug del nome.
+/// Stato dell'invio di un prodotto a TikTok Shop tramite Base.com (una riga per prodotto inviato almeno una volta).
+/// Sta fuori da Product perché il prodotto viene restituito anche al sito pubblico.
+model TiktokSync {
+  productId     Int       @id
+  product       Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  /// ID del prodotto nel catalogo di Base.com
+  baseProductId Int?      @unique
+  /// Immagini inviate l'ultima volta: si rimandano solo se cambiano
+  immagini      String[]  @default([])
+  inviatoAt     DateTime?
+  /// Ultimo errore restituito da Base.com (null = ultimo invio riuscito)
+  errore        String?
+  updatedAt     DateTime  @updatedAt
+}
+
+/// Ordini di Base.com (cioè di TikTok) già scalati dalle scorte di Bambù: servono a non scalarli due volte
+model BaseOrdineScalato {
+  orderId   Int      @id
+  createdAt DateTime @default(now())
+}
+
 model Brand {
   id          Int      @id @default(autoincrement())
   slug        String   @unique

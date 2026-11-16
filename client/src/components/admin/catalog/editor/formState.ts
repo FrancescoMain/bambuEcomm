@@ -50,6 +50,11 @@ export interface ProductFormState {
   etichettaPersonalizzazione: string;
   maxPerOrdine: string;
   stock: string;
+  suTiktok: boolean;
+  pesoGrammi: string;
+  lunghezzaCm: string;
+  larghezzaCm: string;
+  altezzaCm: string;
 }
 
 export type FormErrorKey =
@@ -62,7 +67,9 @@ export type FormErrorKey =
   | "varianti"
   | "etichetta"
   | "maxPerOrdine"
-  | "stock";
+  | "stock"
+  | "peso"
+  | "misure";
 export type FormErrors = Partial<Record<FormErrorKey, string>>;
 
 /** Sezione della pagina in cui si trova ogni campo (per scorrere al primo errore) */
@@ -77,6 +84,8 @@ export const ERROR_SECTION: Record<FormErrorKey, string> = {
   etichetta: "sezione-opzioni",
   maxPerOrdine: "sezione-opzioni",
   stock: "sezione-opzioni",
+  peso: "sezione-tiktok",
+  misure: "sezione-tiktok",
 };
 
 export const emptyForm = (): ProductFormState => ({
@@ -100,7 +109,16 @@ export const emptyForm = (): ProductFormState => ({
   etichettaPersonalizzazione: "",
   maxPerOrdine: "",
   stock: "",
+  suTiktok: false,
+  pesoGrammi: "",
+  lunghezzaCm: "",
+  larghezzaCm: "",
+  altezzaCm: "",
 });
+
+/** 12.5 => "12,5" per i campi delle misure (vuoto se non indicata) */
+const cmInput = (value: string | number | null | undefined) =>
+  value === null || value === undefined || value === "" ? "" : String(Number(value)).replace(".", ",");
 
 export const formFromProduct = (p: Product): ProductFormState => {
   const sale = initialDiscountInput(p.prezzo, p.prezzoScontato);
@@ -133,6 +151,11 @@ export const formFromProduct = (p: Product): ProductFormState => {
     etichettaPersonalizzazione: p.etichettaPersonalizzazione || "",
     maxPerOrdine: p.maxPerOrdine ? String(p.maxPerOrdine) : "",
     stock: String(p.stock ?? 0),
+    suTiktok: !!p.suTiktok,
+    pesoGrammi: p.pesoGrammi ? String(p.pesoGrammi) : "",
+    lunghezzaCm: cmInput(p.lunghezzaCm),
+    larghezzaCm: cmInput(p.larghezzaCm),
+    altezzaCm: cmInput(p.altezzaCm),
   };
 };
 
@@ -183,6 +206,13 @@ export const validateForm = (form: ProductFormState): FormErrors => {
   if (form.stock.trim() && parseIntSafe(form.stock) === null) {
     errors.stock = "Inserisci un numero intero (es. 10) oppure lascia vuoto.";
   }
+  if (form.pesoGrammi.trim() && !parseIntSafe(form.pesoGrammi)) {
+    errors.peso = "Indica i grammi con un numero intero (es. 250) oppure lascia vuoto.";
+  }
+  const misure = [form.lunghezzaCm, form.larghezzaCm, form.altezzaCm];
+  if (misure.some((m) => m.trim() && !((parseDecimal(m) ?? 0) > 0))) {
+    errors.misure = "Indica i centimetri con un numero (es. 21 o 2,5) oppure lascia vuoto.";
+  }
   return errors;
 };
 
@@ -223,6 +253,11 @@ export const toPayload = (form: ProductFormState, original?: Product | null) => 
     etichettaPersonalizzazione: form.personalizzabile ? form.etichettaPersonalizzazione.trim() || null : null,
     maxPerOrdine: parseIntSafe(form.maxPerOrdine) || null,
     ...(form.stock.trim() ? { stock: parseIntSafe(form.stock) ?? 0 } : {}),
+    suTiktok: form.suTiktok,
+    pesoGrammi: parseIntSafe(form.pesoGrammi) || null,
+    lunghezzaCm: parseDecimal(form.lunghezzaCm),
+    larghezzaCm: parseDecimal(form.larghezzaCm),
+    altezzaCm: parseDecimal(form.altezzaCm),
   };
 };
 

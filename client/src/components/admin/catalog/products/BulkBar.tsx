@@ -1,10 +1,20 @@
 "use client";
 
-import { BadgePercent, Eraser, Eye, EyeOff, FolderPlus, Star, StarOff, Tag, X } from "lucide-react";
+import { BadgePercent, Eraser, Eye, EyeOff, FolderPlus, Music2, Star, StarOff, Tag, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { Spinner } from "@/components/ui/Spinner";
 
-export type BulkAction = "discount" | "removeDiscount" | "category" | "brand" | "available" | "unavailable" | "feature" | "unfeature";
+export type BulkAction =
+  | "discount"
+  | "removeDiscount"
+  | "category"
+  | "brand"
+  | "available"
+  | "unavailable"
+  | "feature"
+  | "unfeature"
+  | "tiktok"
+  | "untiktok";
 
 const ACTIONS: { id: BulkAction; label: string; icon: React.ComponentType<{ className?: string }>; sale?: boolean }[] = [
   { id: "discount", label: "Sconto %", icon: BadgePercent, sale: true },
@@ -15,6 +25,8 @@ const ACTIONS: { id: BulkAction; label: string; icon: React.ComponentType<{ clas
   { id: "unavailable", label: "Rendi non disponibili", icon: EyeOff },
   { id: "feature", label: "In evidenza", icon: Star },
   { id: "unfeature", label: "Togli evidenza", icon: StarOff },
+  { id: "tiktok", label: "Metti su TikTok", icon: Music2 },
+  { id: "untiktok", label: "Togli da TikTok", icon: Music2 },
 ];
 
 /** Barra fissa in basso con le azioni sui prodotti selezionati */

@@ -31,7 +31,7 @@ import {
 } from "./formState";
 import { PriceSection } from "./PriceSection";
 import { SaveBar } from "./SaveBar";
-import { InfoSection, OptionsSection, PreviewCard, VisibilitySection } from "./Sections";
+import { InfoSection, OptionsSection, PreviewCard, TiktokSection, VisibilitySection } from "./Sections";
 import { useUnsavedChanges } from "./useUnsavedChanges";
 import { VariantsEditor } from "./VariantsEditor";
 
@@ -280,6 +280,7 @@ export function ProductEditor({ productId }: { productId?: number }) {
           </div>
           <VisibilitySection form={form} set={set} />
           <OptionsSection form={form} set={set} errors={errors} />
+          <TiktokSection form={form} set={set} errors={errors} />
         </div>
       </div>
 

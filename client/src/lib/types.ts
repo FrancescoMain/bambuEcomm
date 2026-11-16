@@ -81,6 +81,12 @@ export interface Product extends Pricing {
   personalizzabile: boolean;
   etichettaPersonalizzazione: string | null;
   maxPerOrdine: number | null;
+  /** In vendita anche su TikTok Shop (tramite Base.com), con peso e misure del pacco */
+  suTiktok?: boolean;
+  pesoGrammi?: number | null;
+  lunghezzaCm?: string | number | null;
+  larghezzaCm?: string | number | null;
+  altezzaCm?: string | number | null;
   createdAt: string;
   updatedAt: string;
   categoria: CategoryRef[];

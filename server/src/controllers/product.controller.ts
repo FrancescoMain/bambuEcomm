@@ -292,6 +292,23 @@ const readProductFields = (body: any, partial: boolean) => {
   }
   if (has("scontoInizio")) data.scontoInizio = body.scontoInizio ? new Date(body.scontoInizio) : null;
   if (has("scontoFine")) data.scontoFine = body.scontoFine ? new Date(body.scontoFine) : null;
+  // TikTok Shop: peso (grammi) e misure del pacco (cm), vuoto = non indicato
+  if (has("suTiktok")) data.suTiktok = !!body.suTiktok;
+  if (has("pesoGrammi")) {
+    const v = body.pesoGrammi;
+    const n = parseInt(v, 10);
+    if (v === null || v === "") data.pesoGrammi = null;
+    else if (!Number.isFinite(n) || n <= 0 || n > 100_000) errors.push("Peso non valido: indica i grammi (es. 250).");
+    else data.pesoGrammi = n;
+  }
+  for (const campo of ["lunghezzaCm", "larghezzaCm", "altezzaCm"] as const) {
+    if (!has(campo)) continue;
+    const v = body[campo];
+    const n = parseFloat(String(v).replace(",", "."));
+    if (v === null || v === "") data[campo] = null;
+    else if (!Number.isFinite(n) || n <= 0 || n > 500) errors.push("Misure non valide: indica i centimetri (es. 30).");
+    else data[campo] = Math.round(n * 10) / 10;
+  }
   return { data, errors };
 };
 
@@ -664,6 +681,7 @@ export const bulkUpdate = async (req: Request, res: Response): Promise<void> => 
   const data: Prisma.ProductUpdateManyMutationInput = {};
   if (typeof req.body.available === "boolean") data.available = req.body.available;
   if (typeof req.body.inEvidenza === "boolean") data.inEvidenza = req.body.inEvidenza;
+  if (typeof req.body.suTiktok === "boolean") data.suTiktok = req.body.suTiktok;
   // Stessa marca su tutti i selezionati (null o "" la toglie)
   if (req.body.marca === null || typeof req.body.marca === "string") {
     const marca = (req.body.marca || "").trim();
