@@ -60,12 +60,16 @@ export type StatoLibro = "IN_LISTA" | "PRENOTATO" | "CONFERMATO" | "ASSEGNATO" |
 export type AzioneLibro = "prenota" | "togli" | "ritira" | "annullaRitiro";
 
 /** Nomi e colori degli stati, con le parole del negozio */
-export const STATI: Record<StatoLibro, { label: string; classe: string }> = {
-  IN_LISTA: { label: "In lista", classe: "bg-paper-warm text-ink-muted" },
-  PRENOTATO: { label: "Prenotato", classe: "bg-orange-soft text-orange-ink" },
-  CONFERMATO: { label: "Confermato", classe: "bg-sky-soft text-sky-ink" },
-  ASSEGNATO: { label: "Assegnato", classe: "bg-brand-100 text-brand-800" },
-  RITIRATO: { label: "Ritirato", classe: "bg-ink/80 text-white" },
+/**
+ * Etichetta e colori di ogni stato: «classe» per il bollino, «riga» per lo sfondo della riga, «striscia» per il bordo
+ * colorato a sinistra (richiesta del negozio, 23 nov 2026: prenotati e ritirati si riconoscono a colpo d'occhio).
+ */
+export const STATI: Record<StatoLibro, { label: string; classe: string; riga: string; striscia: string }> = {
+  IN_LISTA: { label: "In lista", classe: "bg-paper-warm text-ink-muted", riga: "", striscia: "border-l-transparent" },
+  PRENOTATO: { label: "Prenotato", classe: "bg-orange text-ink", riga: "bg-orange-soft/70", striscia: "border-l-orange" },
+  CONFERMATO: { label: "Confermato", classe: "bg-sky-soft text-sky-ink", riga: "bg-sky-soft/50", striscia: "border-l-sky" },
+  ASSEGNATO: { label: "Assegnato", classe: "bg-brand-100 text-brand-800", riga: "bg-brand-50", striscia: "border-l-brand-500" },
+  RITIRATO: { label: "Ritirato", classe: "bg-ink/80 text-white", riga: "bg-paper-warm", striscia: "border-l-ink/70" },
 };
 
 export type TotaliCliente = { lista: number; prenotati: number; acconto: number; daPagare: number };
@@ -95,14 +99,25 @@ export type LibroCliente = LibroScheda & {
   dalNegozioAt: string | null;
   /** Il cliente lo vuole usato */
   usato: boolean;
-  /** Fino a quando aspetta l'usato; dopo va ordinato nuovo */
+  /** Fino a quando aspetta l'usato; dopo va ordinato nuovo (null con «solo usato» o se non è ancora prenotato) */
   attesaUsatoFino: string | null;
+  /** La data di fine attesa è stata scelta per questo libro, non viene dai giorni del negozio */
+  attesaScelta: boolean;
+  /** Vuole solo l'usato: non si ordina mai nuovo */
+  soloUsato: boolean;
   /** Prezzo della copia usata ricevuta (al posto della copertina) */
   prezzoUsato: string | number | null;
   copiaUsata: { id: number; codice: string; prezzoVendita: string | number; pagataAt: string | null } | null;
   /** Copie usate di questo libro in negozio, ancora di nessuno */
   usatiInNegozio: number;
 };
+
+/**
+ * Il libro è (o sarà) nuovo o usato: usato se ha ricevuto una copia usata, oppure se la aspetta e non è ancora
+ * ordinato; tutto quello che è ordinato al fornitore o dato dal Magazzino è nuovo.
+ */
+export const tipoLibro = (l: Pick<LibroCliente, "stato" | "usato" | "copiaUsata">): "nuovo" | "usato" =>
+  l.copiaUsata || (l.usato && (l.stato === "IN_LISTA" || l.stato === "PRENOTATO")) ? "usato" : "nuovo";
 
 /** Quanto paga il cliente per un libro: la copia usata se l'ha ricevuta, altrimenti la copertina (come sul server). */
 export const prezzoCliente = (l: { prezzo: string | number; prezzoUsato?: string | number | null }) => Number(l.prezzoUsato ?? l.prezzo);

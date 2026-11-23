@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, BookOpen, Download, HandCoins, Pencil, Plus, Printer, StickyNote, Tag, Trash2 } from "lucide-react";
+import { ArrowLeft, BookOpen, Clock, Download, HandCoins, Pencil, Plus, Printer, StickyNote, Tag, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Callout } from "@/components/admin/ops/Callout";
 import { useAsync } from "@/components/admin/ops/useAsync";
@@ -16,7 +16,8 @@ import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime, formatPrice } from "@/lib/format";
 import { etichettaCliente, FogliEtichette, usePreferenzeEtichette, useStampaEtichette } from "../Etichette";
 import { LibroModal } from "../LibroModal";
-import { prezzoCliente, STATI, type AzioneLibro, type ClienteCopia, type LibroCliente, type SchedaCliente } from "../types";
+import { prezzoCliente, STATI, tipoLibro, type AzioneLibro, type ClienteCopia, type LibroCliente, type SchedaCliente, type StatoLibro } from "../types";
+import { AttesaUsatoModal } from "./AttesaUsatoModal";
 import { SchedaClienteModal } from "./SchedaClienteModal";
 import { StampaScheda, type TipoStampa } from "./StampaScheda";
 
@@ -43,6 +44,7 @@ export function SchedaClienteView({
   const [aggiornata, setAggiornata] = useState<SchedaCliente | null>(null);
   const scheda = aggiornata ?? caricata.data;
   const [libroAperto, setLibroAperto] = useState<LibroCliente | null | undefined>(undefined);
+  const [attesaPer, setAttesaPer] = useState<LibroCliente | null>(null);
   const [modifica, setModifica] = useState(false);
   const [lavoro, setLavoro] = useState(false);
   const [acconto, setAcconto] = useState("");
@@ -320,9 +322,6 @@ export function SchedaClienteView({
               <Button size="sm" variant="secondary" onClick={() => setStampa("lista")}>
                 <Printer className="h-4 w-4" /> Lista intera
               </Button>
-              <Button size="sm" variant="secondary" onClick={() => setStampa("acquistare")} disabled={!libri.some((l) => l.daAcquistare)}>
-                <Printer className="h-4 w-4" /> Da acquistare
-              </Button>
               <Button size="sm" variant="outline" onClick={() => setModifica(true)} aria-label="Modifica dati">
                 <Pencil className="h-4 w-4" />
               </Button>
@@ -393,16 +392,18 @@ export function SchedaClienteView({
             />
           ) : (
             <div className="overflow-x-auto border-t border-paper-line">
-              <table className="w-full min-w-[1000px] text-left text-base">
+              <Legenda libri={libri} />
+              <table className="w-full min-w-[1100px] text-left text-base">
                 <thead className="border-b border-paper-line bg-paper/60 text-sm font-bold uppercase tracking-wide text-ink-muted">
                   <tr>
-                    <th scope="col" className="w-[110px] py-3 pl-5 pr-2">Prenota</th>
+                    <th scope="col" className="w-[110px] border-l-4 border-l-transparent py-3 pl-4 pr-2">Prenota</th>
                     <th scope="col" className="px-2 py-3">Materia</th>
                     <th scope="col" className="px-2 py-3">Titolo e autori</th>
                     <th scope="col" className="px-2 py-3">Editore</th>
                     <th scope="col" className="px-2 py-3">Vol.</th>
                     <th scope="col" className="px-2 py-3">Codice</th>
                     <th scope="col" className="px-2 py-3 text-right">Prezzo</th>
+                    <th scope="col" className="px-2 py-3">Nuovo o usato</th>
                     <th scope="col" className="px-2 py-3">Stato</th>
                     <th scope="col" className="py-3 pl-2 pr-5" aria-label="Azioni" />
                   </tr>
@@ -411,8 +412,8 @@ export function SchedaClienteView({
                   {libri.map((l) => {
                     const preso = l.stato !== "IN_LISTA";
                     return (
-                      <tr key={l.id} className={cn("align-top", !preso && "text-ink-muted")}>
-                        <td className="py-3 pl-5 pr-2">
+                      <tr key={l.id} className={cn("align-top", STATI[l.stato].riga, !preso && "text-ink-muted")}>
+                        <td className={cn("border-l-4 py-3 pl-4 pr-2", STATI[l.stato].striscia)}>
                           <input
                             type="checkbox"
                             checked={preso}
@@ -444,36 +445,22 @@ export function SchedaClienteView({
                           {formatPrice(prezzoCliente(l))}
                           {l.prezzoUsato !== null && <span className="block text-xs text-ink-muted line-through">{formatPrice(l.prezzo)}</span>}
                         </td>
+                        <td className="px-2 py-3">
+                          <NuovoUsato
+                            libro={l}
+                            giorni={scheda.giorniAttesaUsato}
+                            lavoro={lavoro}
+                            onCambia={() => cambiaUsato(l)}
+                            onAttesa={() => setAttesaPer(l)}
+                          />
+                        </td>
                         <td className="whitespace-nowrap px-2 py-3">
                           <span className={cn("rounded-full px-3 py-1 text-sm font-bold", STATI[l.stato].classe)}>{STATI[l.stato].label}</span>
                           {l.dalNegozioAt && l.stato !== "IN_LISTA" && <span className="mt-1 block text-xs text-ink-muted">dal negozio</span>}
-                          {l.copiaUsata && <span className="mt-1 block text-xs text-ink-muted">usato · cod. {l.copiaUsata.codice}</span>}
-                          {!l.copiaUsata && l.usato && l.stato === "PRENOTATO" && (
-                            <span className="mt-1 block text-xs font-semibold text-orange-ink">
-                              {l.attesaUsatoFino && new Date(l.attesaUsatoFino) > new Date()
-                                ? `usato · aspetta fino al ${formatDate(l.attesaUsatoFino)}`
-                                : "usato non trovato: va ordinato nuovo"}
-                            </span>
-                          )}
                           {daDare(l) && <span className="mt-1 block text-xs font-bold text-leaf-ink">{l.inNegozio} in negozio</span>}
                           {daDareUsato(l) && <span className="mt-1 block text-xs font-bold text-leaf-ink">{l.usatiInNegozio} usati in negozio</span>}
                         </td>
                         <td className="whitespace-nowrap py-2 pl-2 pr-5 text-right">
-                          {modificabile(l) && !l.nuovaAdozione && (
-                            <button
-                              type="button"
-                              onClick={() => cambiaUsato(l)}
-                              disabled={lavoro}
-                              className={cn(
-                                "mr-1 rounded-full border px-3 py-1 align-middle text-sm font-bold transition disabled:opacity-50",
-                                l.usato ? "border-orange-ink bg-orange-soft text-orange-ink" : "border-paper-line text-ink-muted hover:bg-paper-warm"
-                              )}
-                              aria-pressed={l.usato}
-                              title={l.usato ? "Lo vuole usato: clicca per il nuovo" : "Lo vuole nuovo: clicca per l'usato"}
-                            >
-                              {l.usato ? "Usato" : "Nuovo"}
-                            </button>
-                          )}
                           {daDareUsato(l) && (
                             <Button size="sm" variant="secondary" onClick={() => daiUsato(l)} disabled={lavoro}>
                               Dai usato
@@ -552,8 +539,116 @@ export function SchedaClienteView({
         }}
       />
       <SchedaClienteModal open={modifica} anno={scheda.anno} scheda={scheda} onClose={() => setModifica(false)} onSaved={applica} />
+      <AttesaUsatoModal
+        libro={attesaPer}
+        schedaId={schedaId}
+        giorniNegozio={scheda.giorniAttesaUsato}
+        onClose={() => setAttesaPer(null)}
+        onSaved={applica}
+      />
       {dialog}
     </>
+  );
+}
+
+/**
+ * Nuovo o usato, sempre visibile (il negozio non capiva come era stato prenotato): finché il libro non è ordinato si
+ * sceglie con i due pulsanti e, se è usato, si vede (e si cambia) quanto aspetta; dopo resta scritto.
+ */
+function NuovoUsato({
+  libro: l,
+  giorni,
+  lavoro,
+  onCambia,
+  onAttesa,
+}: {
+  libro: LibroCliente;
+  /** Giorni di attesa del negozio */
+  giorni: number;
+  lavoro: boolean;
+  onCambia: () => void;
+  onAttesa: () => void;
+}) {
+  const tipo = tipoLibro(l);
+  const bollino = (t: "nuovo" | "usato") =>
+    t === "usato" ? "border-orange-ink bg-orange-ink text-white" : "border-sky-ink bg-sky-ink text-white";
+
+  if (!modificabile(l) || l.nuovaAdozione) {
+    return (
+      <>
+        <span
+          className={cn(
+            "inline-block rounded-full border px-3 py-1 text-sm font-extrabold uppercase",
+            // Non ancora prenotato: solo il contorno, per non confondersi coi libri presi
+            l.stato === "IN_LISTA" ? "border-sky-ink/40 text-sky-ink" : bollino(tipo)
+          )}
+          title={l.nuovaAdozione ? "Nuova adozione («New»): si trova solo nuovo" : undefined}
+        >
+          {tipo}
+        </span>
+        {l.copiaUsata && <span className="mt-1 block font-mono text-xs text-ink-muted">cod. {l.copiaUsata.codice}</span>}
+      </>
+    );
+  }
+
+  const attesaFinita = l.stato === "PRENOTATO" && !l.soloUsato && l.attesaUsatoFino !== null && new Date(l.attesaUsatoFino) <= new Date();
+  const attesa = l.soloUsato
+    ? "solo usato, mai nuovo"
+    : attesaFinita
+      ? "usato non trovato: va ordinato nuovo"
+      : l.attesaUsatoFino
+        ? `aspetta fino al ${formatDate(l.attesaUsatoFino)}`
+        : `aspetta ${giorni === 1 ? "1 giorno" : `${giorni} giorni`} dalla prenotazione`;
+  return (
+    <>
+      <span role="radiogroup" aria-label={`Nuovo o usato: ${l.titolo}`} className="inline-flex overflow-hidden rounded-full border border-paper-line bg-white">
+        {(["nuovo", "usato"] as const).map((t) => (
+          <button
+            key={t}
+            type="button"
+            role="radio"
+            aria-checked={tipo === t}
+            disabled={lavoro}
+            onClick={() => tipo !== t && onCambia()}
+            className={cn(
+              "px-3 py-1 text-sm font-extrabold uppercase transition disabled:opacity-60",
+              tipo === t ? bollino(t) : "text-ink-muted hover:bg-paper-warm"
+            )}
+          >
+            {t}
+          </button>
+        ))}
+      </span>
+      {l.usato && (
+        <button
+          type="button"
+          onClick={onAttesa}
+          disabled={lavoro}
+          className={cn("mt-1 flex items-center gap-1 text-left text-xs font-semibold hover:underline", attesaFinita ? "text-magenta-ink" : "text-orange-ink")}
+          title="Cambia quanto aspetta l'usato"
+        >
+          <Clock className="h-3.5 w-3.5 shrink-0" />
+          {attesa}
+          {l.attesaScelta && !l.soloUsato && !attesaFinita ? " (scelto)" : ""}
+        </button>
+      )}
+    </>
+  );
+}
+
+/** Che cosa vogliono dire i colori delle righe: solo gli stati presenti nella scheda. */
+function Legenda({ libri }: { libri: LibroCliente[] }) {
+  const presenti = (Object.keys(STATI) as StatoLibro[]).filter((s) => libri.some((l) => l.stato === s));
+  if (presenti.length < 2) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-b border-paper-line px-5 py-2 text-sm text-ink-muted">
+      Colori:
+      {presenti.map((s) => (
+        <span key={s} className={cn("rounded-full px-2.5 py-0.5 font-bold", STATI[s].classe)}>
+          {STATI[s].label} {libri.filter((l) => l.stato === s).length}
+        </span>
+      ))}
+    </div>
   );
 }
 

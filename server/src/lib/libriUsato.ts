@@ -33,12 +33,43 @@ export const eCodiceCopia = (testo: string) => /^\d{10}$/.test(testo);
 export const sogliaAttesa = (giorni: number, adesso = new Date()) => new Date(adesso.getTime() - giorni * 24 * 60 * 60 * 1000);
 
 /**
- * Libri che vanno trattati come «nuovo»: chi non vuole l'usato, oppure lo aspetta da più dei giorni impostati.
+ * Libri che vanno trattati come «nuovo»: chi non vuole l'usato, oppure ha finito di aspettarlo. L'attesa finisce alla
+ * data scelta per quel libro, se c'è, altrimenti dopo i giorni del negozio; con «solo usato» non finisce mai.
  * Servono a «Da ordinare» e a chi riceve una copia nuova libera (bolla, annullo d'ordine).
  */
-export const vuoleIlNuovo = (soglia: Date): Prisma.SchedaClienteLibroWhereInput => ({
-  OR: [{ usato: false }, { usatoDal: null }, { usatoDal: { lte: soglia } }],
+export const vuoleIlNuovo = (soglia: Date, adesso = new Date()): Prisma.SchedaClienteLibroWhereInput => ({
+  OR: [
+    { usato: false },
+    {
+      soloUsato: false,
+      OR: [
+        { attesaUsatoFino: { lte: adesso } },
+        { attesaUsatoFino: null, OR: [{ usatoDal: null }, { usatoDal: { lte: soglia } }] },
+      ],
+    },
+  ],
 });
+
+/**
+ * Fino a quando il libro aspetta l'usato, per mostrarlo nella scheda: «mai» con «solo usato», la data scelta per quel
+ * libro oppure quella che viene dai giorni del negozio; null se non aspetta l'usato (o non è ancora prenotato).
+ * È la stessa regola di vuoleIlNuovo.
+ */
+export function fineAttesaUsato(
+  l: { usato: boolean; usatoDal: Date | null; attesaUsatoFino: Date | null; soloUsato: boolean },
+  giorni: number
+): Date | "mai" | null {
+  if (!l.usato) return null;
+  if (l.soloUsato) return "mai";
+  if (l.attesaUsatoFino) return l.attesaUsatoFino;
+  return l.usatoDal ? new Date(l.usatoDal.getTime() + giorni * 24 * 60 * 60 * 1000) : null;
+}
+
+/** Giorni di attesa scritti nella scheda: da 0 (si ordina nuovo subito) a un anno. */
+export const leggiGiorniAttesa = (v: unknown): number | null => {
+  const n = typeof v === "number" ? v : /^\d{1,3}$/.test(String(v ?? "").trim()) ? Number(String(v).trim()) : NaN;
+  return Number.isInteger(n) && n >= 0 && n <= 365 ? n : null;
+};
 
 export type StatoCopia = "IN_NEGOZIO" | "ASSEGNATA" | "VENDUTA" | "PAGATA";
 

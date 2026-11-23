@@ -15,7 +15,7 @@ import {
   validaTestataCliente,
   type AzioneLibro,
 } from "../lib/libriClienti";
-import { giorniAttesa } from "../lib/libriUsato";
+import { fineAttesaUsato, giorniAttesa, leggiGiorniAttesa } from "../lib/libriUsato";
 
 // Gestionale libri scolastici (ex GS_MAG), sezione Clienti: schede di prenotazione dei libri degli alunni.
 const router = Router();
@@ -81,17 +81,20 @@ async function leggiScheda(schedaId: number) {
   ]);
   const inNegozio = new Map(giacenze.map((g) => [g.isbn, g.quantita]));
   const usatiInNegozio = new Map(usati.map((u) => [u.isbn, u._count]));
-  const giorno = 24 * 60 * 60 * 1000;
   return {
     ...scheda,
     giorniAttesaUsato: giorni,
-    libri: scheda.libri.map((l) => ({
-      ...l,
-      inNegozio: inNegozio.get(l.isbn) ?? 0,
-      usatiInNegozio: usatiInNegozio.get(l.isbn) ?? 0,
-      // Fino a quando aspetta l'usato; dopo va in «Da ordinare» come nuovo
-      attesaUsatoFino: l.usato && l.usatoDal ? new Date(l.usatoDal.getTime() + giorni * giorno) : null,
-    })),
+    libri: scheda.libri.map((l) => {
+      // Fino a quando aspetta l'usato; dopo va in «Da ordinare» come nuovo («solo usato»: soloUsato e nessuna data)
+      const fine = fineAttesaUsato(l, giorni);
+      return {
+        ...l,
+        inNegozio: inNegozio.get(l.isbn) ?? 0,
+        usatiInNegozio: usatiInNegozio.get(l.isbn) ?? 0,
+        attesaUsatoFino: fine === "mai" ? null : fine,
+        attesaScelta: !!l.attesaUsatoFino,
+      };
+    }),
     barcode: barcodeScheda(scheda.anno, scheda.numero),
     totali: totaliCliente(scheda.libri, scheda.acconto),
   };
@@ -388,9 +391,10 @@ router.patch("/:id/libri/:libroId/usato", async (req: Request, res: Response) =>
       res.status(409).json({ message: "È una nuova adozione («New»): si trova solo nuovo." });
       return;
     }
+    // Cambiando nuovo/usato l'attesa riparte dai giorni del negozio
     const { count } = await prisma.schedaClienteLibro.updateMany({
       where: { id: libroId, schedaId, stato: { in: ["IN_LISTA", "PRENOTATO"] } },
-      data: { usato, usatoDal: usato && libro.stato === "PRENOTATO" ? new Date() : null },
+      data: { usato, usatoDal: usato && libro.stato === "PRENOTATO" ? new Date() : null, attesaUsatoFino: null, soloUsato: false },
     });
     if (!count) {
       res.status(409).json({ message: "Il libro è già stato ordinato o assegnato: non si cambia più." });
@@ -399,6 +403,36 @@ router.patch("/:id/libri/:libroId/usato", async (req: Request, res: Response) =>
     await rispondiScheda(res, schedaId);
   } catch (e) {
     errore(res, e, "Non è stato possibile cambiare il libro.");
+  }
+});
+
+// PATCH /api/libri/clienti/:id/libri/:libroId/attesa { giorni?: number | null, soloUsato?: boolean } — quanto aspetta
+// l'usato questo libro: ancora N giorni da oggi (0 = si ordina nuovo subito), «solo usato» (mai nuovo), oppure di nuovo
+// i giorni del negozio (giorni null, soloUsato false). Solo per i libri usati non ancora ordinati.
+router.patch("/:id/libri/:libroId/attesa", async (req: Request, res: Response) => {
+  const schedaId = id(req.params.id);
+  const libroId = id(req.params.libroId);
+  const soloUsato = req.body?.soloUsato === true;
+  const giorni = req.body?.giorni === null || req.body?.giorni === undefined ? null : leggiGiorniAttesa(req.body.giorni);
+  if (!schedaId || !libroId || (!soloUsato && giorni === null && req.body?.giorni !== null && req.body?.giorni !== undefined)) {
+    res.status(400).json({ message: "Scrivi i giorni di attesa, da 0 a 365." });
+    return;
+  }
+  try {
+    const { count } = await prisma.schedaClienteLibro.updateMany({
+      where: { id: libroId, schedaId, usato: true, stato: { in: ["IN_LISTA", "PRENOTATO"] } },
+      data: {
+        soloUsato,
+        attesaUsatoFino: soloUsato || giorni === null ? null : new Date(Date.now() + giorni * 24 * 60 * 60 * 1000),
+      },
+    });
+    if (!count) {
+      res.status(409).json({ message: "Il libro non aspetta l'usato, oppure è già stato ordinato o assegnato." });
+      return;
+    }
+    await rispondiScheda(res, schedaId);
+  } catch (e) {
+    errore(res, e, "Non è stato possibile cambiare l'attesa.");
   }
 });
 
@@ -421,7 +455,7 @@ router.post("/:id/stato", async (req: Request, res: Response) => {
     });
     // Chi vuole l'usato lo aspetta da quando prenota; togliendo la prenotazione l'attesa ricomincia
     if (azione === "togli") {
-      await prisma.schedaClienteLibro.updateMany({ where: { id: { in: libri }, schedaId, stato: "IN_LISTA" }, data: { usatoDal: null } });
+      await prisma.schedaClienteLibro.updateMany({ where: { id: { in: libri }, schedaId, stato: "IN_LISTA" }, data: { usatoDal: null, attesaUsatoFino: null } });
     }
     if (azione === "prenota") {
       await prisma.schedaClienteLibro.updateMany({ where: { id: { in: libri }, schedaId, usato: true, stato: "PRENOTATO", usatoDal: null }, data: { usatoDal: new Date() } });

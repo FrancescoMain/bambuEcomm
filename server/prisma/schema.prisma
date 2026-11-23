@@ -571,6 +571,10 @@ model SchedaClienteLibro {
   usato         Boolean           @default(false)
   /// Da quando aspetta l'usato (alla prenotazione, o quando sceglie l'usato)
   usatoDal      DateTime?
+  /// Fine dell'attesa dell'usato scelta per questo libro al posto dei giorni del negozio (null = giorni del negozio)
+  attesaUsatoFino DateTime?
+  /// Vuole solo l'usato: non si ordina mai nuovo, aspetta finché arriva una copia usata
+  soloUsato     Boolean           @default(false)
   /// Prezzo della copia usata che ha ricevuto (al posto del prezzo di copertina)
   prezzoUsato   Decimal?          @db.Decimal(10, 2)
   createdAt     DateTime          @default(now())

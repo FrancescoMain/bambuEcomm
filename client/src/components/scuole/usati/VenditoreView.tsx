@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, HandCoins, Pencil, ScanLine, Tag, Trash2 } from "lucide-react";
+import { ArrowLeft, HandCoins, Pencil, Printer, ScanLine, Tag, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Callout } from "@/components/admin/ops/Callout";
 import { useAsync } from "@/components/admin/ops/useAsync";
@@ -16,6 +16,7 @@ import { cn } from "@/lib/cn";
 import { formatDate, formatPrice } from "@/lib/format";
 import { etichettaCopia, FogliEtichette, usePreferenzeEtichette, useStampaEtichette } from "../Etichette";
 import { STATI_COPIA, type CopiaUsata, type LibroScheda, type Venditore } from "../types";
+import { StampaRiepilogoVenditore } from "./StampaRiepilogoVenditore";
 import { VenditoreModal } from "./VenditoreModal";
 
 const CHIAVE_PERCENTUALI = "scuole_usato_percentuali";
@@ -58,9 +59,21 @@ export function VenditoreView({ venditoreId, onBack }: { venditoreId: number; on
   const [pref] = usePreferenzeEtichette();
   const lettore = useRef<HTMLInputElement>(null);
   const [etichette, stampaEtichette] = useStampaEtichette(() => lettore.current?.focus());
+  const [riepilogo, setRiepilogo] = useState(false);
   const [confirm, dialog] = useConfirm();
 
   useEffect(() => setAggiornato(null), [caricato.data]);
+  // Riepilogo per il venditore: si monta il foglio, si apre la stampa del browser, poi lo si smonta
+  useEffect(() => {
+    if (!riepilogo) return;
+    const fine = () => setRiepilogo(false);
+    window.addEventListener("afterprint", fine, { once: true });
+    const t = setTimeout(() => window.print(), 50);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("afterprint", fine);
+    };
+  }, [riepilogo]);
   useEffect(() => {
     const p = leggiPercentuali();
     setSconto(p.sconto);
@@ -187,6 +200,9 @@ export function VenditoreView({ venditoreId, onBack }: { venditoreId: number; on
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
+              <Button variant="secondary" onClick={() => setRiepilogo(true)} disabled={!v.copie.length || !!etichette}>
+                <Printer className="h-4 w-4" /> Stampa riepilogo
+              </Button>
               <Button onClick={pagaTutto} disabled={!v.conti.daPagare}>
                 <HandCoins className="h-4 w-4" /> Segna pagato {v.conti.daPagare ? formatPrice(v.conti.daPagare) : ""}
               </Button>
@@ -318,6 +334,7 @@ export function VenditoreView({ venditoreId, onBack }: { venditoreId: number; on
       </div>
 
       {etichette && <FogliEtichette etichette={etichette} misura={pref} />}
+      {riepilogo && !etichette && <StampaRiepilogoVenditore venditore={v} />}
       <VenditoreModal open={modifica} venditore={v} onClose={() => setModifica(false)} onSaved={setAggiornato} />
       {dialog}
     </>

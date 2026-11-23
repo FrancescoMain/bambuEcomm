@@ -437,7 +437,11 @@ router.post("/rimetti", async (req: Request, res: Response) => {
       const libro = await tx.schedaClienteLibro.findFirst({ where: { id: libroId, stato: "ASSEGNATO" }, select: { copiaUsata: { select: { id: true } } } });
       if (!libro?.copiaUsata) return false;
       await tx.copiaUsata.update({ where: { id: libro.copiaUsata.id }, data: { libroId: null, assegnataAt: null } });
-      await tx.schedaClienteLibro.update({ where: { id: libroId }, data: { stato: "PRENOTATO", assegnatoAt: null, prezzoUsato: null, usatoDal: new Date() } });
+      // Torna ad aspettare l'usato con i giorni del negozio («solo usato» resta)
+      await tx.schedaClienteLibro.update({
+        where: { id: libroId },
+        data: { stato: "PRENOTATO", assegnatoAt: null, prezzoUsato: null, usatoDal: new Date(), attesaUsatoFino: null },
+      });
       return true;
     });
     if (!rimessa) res.status(409).json({ message: "Il libro non ha una copia usata da rimettere (o è già ritirato)." });

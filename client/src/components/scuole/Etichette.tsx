@@ -2,8 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-/** Un'etichetta: il codice del libro in alto, poi una riga grande, una media e una piccola. */
-export type Etichetta = { chiave: string | number; isbn: string; grande: string; media: string; piccola: string };
+/**
+ * Un'etichetta: il codice del libro in alto, poi una riga grande, una media e una piccola (vuota = niente riga).
+ * «ingrandita» = caratteri più grossi, per le etichette con poche righe.
+ */
+export type Etichetta = { chiave: string | number; isbn: string; grande: string; media: string; piccola: string; ingrandita?: boolean };
 
 /** L'etichetta del negozio per il libro di un cliente: codice del libro, cognome, nome e telefono (come in GS_MAG). */
 export const etichettaCliente = (chiave: string | number, isbn: string, c: { cognome: string; nome: string; telefono: string }): Etichetta => ({
@@ -16,20 +19,15 @@ export const etichettaCliente = (chiave: string | number, isbn: string, c: { cog
 
 /**
  * L'etichetta della copia usata, attaccata quando la si compra: il nostro codice distingue copie uguali di venditori
- * diversi, e sotto c'è chi l'ha portata.
+ * diversi. Il nome di chi l'ha portata non c'è (resta nel gestionale) e i caratteri sono più grandi (23 nov 2026).
  */
-export const etichettaCopia = (c: {
-  id: number;
-  isbn: string;
-  codice: string;
-  prezzoVendita: string | number;
-  venditore: { cognome: string; nome: string };
-}): Etichetta => ({
+export const etichettaCopia = (c: { id: number; isbn: string; codice: string; prezzoVendita: string | number }): Etichetta => ({
   chiave: `u${c.id}`,
   isbn: c.isbn,
   grande: c.codice,
   media: `Usato · ${Number(c.prezzoVendita).toFixed(2).replace(".", ",")} €`,
-  piccola: `${c.venditore.cognome} ${c.venditore.nome}`,
+  piccola: "",
+  ingrandita: true,
 });
 
 /** Larghezza × altezza dell'etichetta, in mm. */
@@ -189,19 +187,34 @@ export function FogliEtichette({ etichette, misura: f }: { etichette: Etichetta[
   return (
     <div className="hidden text-black print:block">
       <style>{`@page { size: ${f.larghezza}mm ${f.altezza}mm; margin: 0; }`}</style>
-      {etichette.map((e, i) => (
-        <div
-          key={e.chiave}
-          className="flex flex-col items-center justify-center overflow-hidden text-center font-sans uppercase leading-tight"
-          // Mezzo millimetro in meno: se il foglio sfora anche di poco, la stampante aggiunge un'etichetta bianca
-          style={{ width: `${f.larghezza}mm`, height: `${f.altezza - 0.5}mm`, padding: "2mm", breakAfter: i < etichette.length - 1 ? "page" : "auto", breakInside: "avoid" }}
-        >
-          <span className="font-mono text-[9pt]">{e.isbn}</span>
-          <span className="max-w-full truncate text-[12pt] font-extrabold">{e.grande}</span>
-          <span className="max-w-full truncate text-[10pt] font-bold">{e.media}</span>
-          {e.piccola && <span className="max-w-full truncate text-[9pt]">{e.piccola}</span>}
-        </div>
-      ))}
+      {etichette.map((e, i) => {
+        // Caratteri in punti: quelli normali, oppure più grossi; su etichette strette si riducono perché il testo ci stia
+        const scala = e.ingrandita ? Math.min(1.5, Math.max(1, f.larghezza / 40)) : 1;
+        const pt = (n: number) => `${Math.round(n * scala * 2) / 2}pt`;
+        return (
+          <div
+            key={e.chiave}
+            className="flex flex-col items-center justify-center overflow-hidden text-center font-sans uppercase leading-tight"
+            // Mezzo millimetro in meno: se il foglio sfora anche di poco, la stampante aggiunge un'etichetta bianca
+            style={{ width: `${f.larghezza}mm`, height: `${f.altezza - 0.5}mm`, padding: "2mm", breakAfter: i < etichette.length - 1 ? "page" : "auto", breakInside: "avoid" }}
+          >
+            <span className="font-mono" style={{ fontSize: pt(9) }}>
+              {e.isbn}
+            </span>
+            <span className="max-w-full truncate font-extrabold" style={{ fontSize: pt(12) }}>
+              {e.grande}
+            </span>
+            <span className="max-w-full truncate font-bold" style={{ fontSize: pt(10) }}>
+              {e.media}
+            </span>
+            {e.piccola && (
+              <span className="max-w-full truncate" style={{ fontSize: pt(9) }}>
+                {e.piccola}
+              </span>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }

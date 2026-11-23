@@ -1,31 +1,23 @@
 import { formatDate, formatPrice } from "@/lib/format";
-import { prezzoCliente, STATI, type SchedaCliente } from "../types";
+import { prezzoCliente, STATI, tipoLibro, type LibroCliente, type SchedaCliente } from "../types";
 
-/**
- * «scheda» = solo i libri prenotati (come Mike_Cliente.rpt); «lista» = tutti i libri della classe;
- * «acquistare» = i libri con «Da acquistare» = Sì del Ministero, per dire al cliente quali sono e quanto costano.
- */
-export type TipoStampa = "scheda" | "lista" | "acquistare";
+/** «scheda» = solo i libri prenotati (come Mike_Cliente.rpt); «lista» = tutti i libri della classe, divisi in due. */
+export type TipoStampa = "scheda" | "lista";
 
 const TITOLI: Record<TipoStampa, string> = {
   scheda: "Prenotazione libri scolastici",
   lista: "Lista completa dei libri della classe",
-  acquistare: "Libri da acquistare",
 };
 
 /**
  * Foglio A4 per la stampa del browser: visibile solo in stampa. Il layout di Mike_Cliente.rpt non lo
  * conosciamo ancora (aspettiamo una stampa d'esempio dal negozio), quindi è una versione semplice.
+ * Nella lista intera i prenotati e quelli non prenotati stanno in due tabelle separate (richiesta del 23 nov 2026).
  */
 export function StampaScheda({ scheda, tipo }: { scheda: SchedaCliente; tipo: TipoStampa }) {
-  const libri =
-    tipo === "scheda"
-      ? scheda.libri.filter((l) => l.stato !== "IN_LISTA")
-      : tipo === "acquistare"
-        ? scheda.libri.filter((l) => l.daAcquistare)
-        : scheda.libri;
+  const prenotati = scheda.libri.filter((l) => l.stato !== "IN_LISTA");
+  const nonPrenotati = scheda.libri.filter((l) => l.stato === "IN_LISTA");
   const t = scheda.totali;
-  const totaleStampati = Math.round(libri.reduce((s, l) => s + prezzoCliente(l), 0) * 100) / 100;
   return (
     <div className="hidden text-[11pt] leading-snug text-black print:block">
       <style>{"@page { size: A4; margin: 14mm; }"}</style>
@@ -57,61 +49,95 @@ export function StampaScheda({ scheda, tipo }: { scheda: SchedaCliente; tipo: Ti
         </p>
       </section>
 
-      <table className="w-full border-collapse text-[10pt]">
-        <thead>
-          <tr className="border-y border-black text-left">
-            <th className="py-1 pr-2">Nr</th>
-            <th className="py-1 pr-2">Materia</th>
-            <th className="py-1 pr-2">Titolo e autori</th>
-            <th className="py-1 pr-2">Editore</th>
-            <th className="py-1 pr-2">Vol.</th>
-            <th className="py-1 pr-2">Codice</th>
-            <th className="py-1 pr-2 text-right">Prezzo</th>
-            {tipo !== "acquistare" && <th className="py-1">{tipo === "lista" ? "Prenotato" : "Stato"}</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {libri.map((l, i) => (
-            <tr key={l.id} className="break-inside-avoid border-b border-neutral-300 align-top">
-              <td className="py-1 pr-2">{i + 1}</td>
-              <td className="py-1 pr-2">{l.materia}</td>
-              <td className="py-1 pr-2">
-                <strong>{l.titolo}</strong>
-                <br />
-                {l.autori}
-              </td>
-              <td className="py-1 pr-2">{l.editore}</td>
-              <td className="py-1 pr-2 font-bold">{l.volume}</td>
-              <td className="py-1 pr-2 font-mono">{l.isbn}</td>
-              <td className="whitespace-nowrap py-1 pr-2 text-right">
-                {formatPrice(prezzoCliente(l))}
-                {l.copiaUsata && <span className="block text-[8pt]">usato</span>}
-              </td>
-              {tipo !== "acquistare" && (
-                <td className="py-1">{tipo === "lista" ? (l.stato === "IN_LISTA" ? "—" : "Sì") : STATI[l.stato].label}</td>
-              )}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-
-      {tipo === "acquistare" ? (
-        <section className="ml-auto mt-4 w-[80mm] text-[11pt]">
-          <div className="border-t border-black pt-1">
-            <Riga label={`Totale (${libri.length} libri)`} valore={formatPrice(totaleStampati)} forte />
-          </div>
-        </section>
+      {tipo === "scheda" ? (
+        <TabellaLibri libri={prenotati} conStato />
       ) : (
-        <section className="ml-auto mt-4 w-[70mm] space-y-1 text-[11pt]">
-          {tipo === "lista" && <Riga label="Totale lista" valore={formatPrice(t.lista)} />}
-          <Riga label="Totale prenotati" valore={formatPrice(t.prenotati)} />
-          <Riga label="Acconto" valore={formatPrice(t.acconto)} />
-          <div className="border-t border-black pt-1">
-            <Riga label="Da pagare" valore={formatPrice(t.daPagare)} forte />
-          </div>
-        </section>
+        <>
+          <Sezione titolo="Libri prenotati" libri={prenotati} vuota="Nessun libro prenotato." conStato />
+          <Sezione titolo="Libri non prenotati" libri={nonPrenotati} vuota="Tutti i libri della lista sono prenotati." tratteggiata />
+        </>
       )}
+
+      <section className="ml-auto mt-4 w-[70mm] space-y-1 text-[11pt]">
+        {tipo === "lista" && <Riga label="Totale lista" valore={formatPrice(t.lista)} />}
+        <Riga label="Totale prenotati" valore={formatPrice(t.prenotati)} />
+        <Riga label="Acconto" valore={formatPrice(t.acconto)} />
+        <div className="border-t border-black pt-1">
+          <Riga label="Da pagare" valore={formatPrice(t.daPagare)} forte />
+        </div>
+      </section>
     </div>
+  );
+}
+
+/** Un gruppo della lista intera, col titolo ben visibile e il numero di libri. */
+function Sezione({
+  titolo,
+  libri,
+  vuota,
+  conStato,
+  tratteggiata,
+}: {
+  titolo: string;
+  libri: LibroCliente[];
+  vuota: string;
+  conStato?: boolean;
+  tratteggiata?: boolean;
+}) {
+  return (
+    <section className="mt-3 break-inside-auto">
+      <h2 className={`mb-1 border-2 px-2 py-1 text-[12pt] font-extrabold uppercase ${tratteggiata ? "border-dashed border-black" : "border-black bg-black text-white"}`}>
+        {titolo} ({libri.length})
+      </h2>
+      {libri.length ? <TabellaLibri libri={libri} conStato={conStato} /> : <p className="py-1 italic">{vuota}</p>}
+    </section>
+  );
+}
+
+/** Colonne fisse: le due tabelle della lista intera restano allineate */
+const COLONNE = ["4%", "14%", "31%", "12%", "4%", "12%", "6%", "7%", "10%"];
+
+function TabellaLibri({ libri, conStato }: { libri: LibroCliente[]; conStato?: boolean }) {
+  return (
+    <table className="w-full table-fixed border-collapse text-[10pt]">
+      <colgroup>
+        {COLONNE.map((w, i) => (
+          <col key={i} style={{ width: w }} />
+        ))}
+      </colgroup>
+      <thead>
+        <tr className="border-y border-black text-left">
+          <th className="py-1 pr-2">Nr</th>
+          <th className="py-1 pr-2">Materia</th>
+          <th className="py-1 pr-2">Titolo e autori</th>
+          <th className="py-1 pr-2">Editore</th>
+          <th className="py-1 pr-2">Vol.</th>
+          <th className="py-1 pr-2">Codice</th>
+          <th className="py-1 pr-2">N/U</th>
+          <th className="py-1 pr-2 text-right">Prezzo</th>
+          <th className="py-1">{conStato ? "Stato" : ""}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {libri.map((l, i) => (
+          <tr key={l.id} className="break-inside-avoid border-b border-neutral-300 align-top">
+            <td className="py-1 pr-2">{i + 1}</td>
+            <td className="py-1 pr-2">{l.materia}</td>
+            <td className="py-1 pr-2">
+              <strong>{l.titolo}</strong>
+              <br />
+              {l.autori}
+            </td>
+            <td className="py-1 pr-2">{l.editore}</td>
+            <td className="py-1 pr-2 font-bold">{l.volume}</td>
+            <td className="py-1 pr-2 font-mono">{l.isbn}</td>
+            <td className="py-1 pr-2 font-bold uppercase">{tipoLibro(l)}</td>
+            <td className="whitespace-nowrap py-1 pr-2 text-right">{formatPrice(prezzoCliente(l))}</td>
+            <td className="py-1">{conStato ? STATI[l.stato].label : ""}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 

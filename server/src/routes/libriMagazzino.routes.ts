@@ -182,7 +182,17 @@ router.post("/dai", async (req: Request, res: Response) => {
       await tx.schedaClienteLibro.update({
         where: { id: libroId },
         // Copia nuova: anche chi aspettava l'usato la riceve nuova
-        data: { stato: "ASSEGNATO", prenotatoAt: libro.prenotatoAt ?? adesso, confermatoAt: null, assegnatoAt: adesso, dalNegozioAt: adesso, usato: false, usatoDal: null },
+        data: {
+          stato: "ASSEGNATO",
+          prenotatoAt: libro.prenotatoAt ?? adesso,
+          confermatoAt: null,
+          assegnatoAt: adesso,
+          dalNegozioAt: adesso,
+          usato: false,
+          usatoDal: null,
+          attesaUsatoFino: null,
+          soloUsato: false,
+        },
       });
       return { passatoA, ordine };
     });
