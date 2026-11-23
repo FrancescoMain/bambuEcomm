@@ -161,7 +161,7 @@ export interface StoreSettings {
   };
 }
 
-export type SeasonalTheme = "halloween";
+export type SeasonalTheme = "halloween" | "natale";
 
 export type SelectedVariants = Record<string, { id: number; nome: string; immagine?: string | null }>;
 export type ShippingMethod = "spedizione" | "ritiro" | "giornata";

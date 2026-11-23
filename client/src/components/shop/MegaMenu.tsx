@@ -5,14 +5,17 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import type { CategoryNode } from "@/lib/types";
+import type { ActiveSeason } from "@/lib/seasonal";
 import { categoryPath } from "@/lib/urls";
 import { cn } from "@/lib/cn";
-import { Pumpkin } from "./halloween/art";
+import { SEASON_LOOK } from "./seasonal/look";
 
 const ACCENTS = ["bg-orange", "bg-magenta", "bg-leaf", "bg-sky"];
 
 /** Menu principale desktop: categorie con pannello a tendina su 3 livelli */
-export function MegaMenu({ tree, highlight = null }: { tree: CategoryNode[]; highlight?: CategoryNode | null }) {
+export function MegaMenu({ tree, seasonal = null }: { tree: CategoryNode[]; seasonal?: ActiveSeason | null }) {
+  const highlight = seasonal?.category ?? null;
+  const look = seasonal ? SEASON_LOOK[seasonal.tema] : null;
   const [openId, setOpenId] = useState<number | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pathname = usePathname();
@@ -31,13 +34,13 @@ export function MegaMenu({ tree, highlight = null }: { tree: CategoryNode[]; hig
   return (
     <nav aria-label="Categorie" className="hidden lg:block" onMouseLeave={close}>
       <ul className="flex items-center gap-1">
-        {highlight && (
+        {highlight && look && (
           <li onMouseEnter={close}>
             <Link
               href={categoryPath(highlight)}
-              className="flex items-center gap-1.5 rounded-full bg-[#1b0f2e] py-1.5 pl-2 pr-3.5 text-[15px] font-bold text-orange transition hover:bg-[#2c1248]"
+              className={cn("flex items-center gap-1.5 rounded-full py-1.5 pl-2 pr-3.5 text-[15px] font-bold transition", look.pill)}
             >
-              <Pumpkin className="h-6 w-6" />
+              <look.MenuIcon className={look.menuIconClass} />
               {highlight.name}
             </Link>
           </li>

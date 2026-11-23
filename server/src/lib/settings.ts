@@ -57,7 +57,7 @@ export interface StoreSettings {
   resi: { giorni: number; testo: string };
   newsletterPopup: { attivo: boolean; titolo: string; testo: string; ritardoSecondi: number };
   /**
-   * Tema stagionale (per ora solo Halloween): con l'interruttore acceso il sito cambia
+   * Tema stagionale (Halloween o Natale): con l'interruttore acceso il sito cambia
    * grafica tra le date indicate (estremi inclusi, ora di Roma) e mette in vetrina la categoria.
    */
   temaStagionale: {
@@ -72,8 +72,14 @@ export interface StoreSettings {
   };
 }
 
-export const SEASONAL_THEMES = ["halloween"] as const;
+export const SEASONAL_THEMES = ["halloween", "natale"] as const;
 export type SeasonalTheme = (typeof SEASONAL_THEMES)[number];
+
+/** Titolo del banner se il pannello lo lascia vuoto */
+const SEASONAL_TITLES: Record<SeasonalTheme, string> = {
+  halloween: "Halloween da Bambù",
+  natale: "Natale da Bambù",
+};
 
 export const DEFAULT_SETTINGS: StoreSettings = {
   azienda: { ragioneSociale: "Cartoleria Bambù", partitaIva: "" },
@@ -307,7 +313,7 @@ export const saveSettings = async (patch: unknown): Promise<StoreSettings> => {
   if (t.inizio && t.fine && t.fine < t.inizio) [t.inizio, t.fine] = [t.fine, t.inizio];
   const themeCat = parseInt(String(t.categoriaId ?? ""), 10);
   t.categoriaId = Number.isFinite(themeCat) && themeCat > 0 ? themeCat : null;
-  t.titolo = String(t.titolo ?? "").trim().slice(0, 80) || d.temaStagionale.titolo;
+  t.titolo = String(t.titolo ?? "").trim().slice(0, 80) || SEASONAL_TITLES[t.tema];
   t.sottotitolo = String(t.sottotitolo ?? "").trim().slice(0, 200);
 
   await prisma.setting.upsert({

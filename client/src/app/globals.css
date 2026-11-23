@@ -165,6 +165,75 @@
   background: repeating-linear-gradient(-45deg, #f68b1f 0 14px, #1b0f2e 14px 28px);
 }
 
+/* ── Tema Natale (attivo dal pannello, solo nel periodo indicato) ── */
+.tema-natale {
+  background-color: #fbf7f2;
+  background-image: radial-gradient(circle at 6% 10%, rgba(214, 40, 57, 0.06) 0 140px, transparent 141px),
+    radial-gradient(circle at 94% 55%, rgba(20, 92, 63, 0.07) 0 170px, transparent 171px);
+}
+.tema-natale ::selection {
+  background-color: #f8c9cf;
+}
+/* Bastoncino di zucchero: righe rosse e bianche */
+.natale-stripe {
+  background: repeating-linear-gradient(-45deg, #d62839 0 6px, #fff 6px 12px);
+  box-shadow: inset 0 0 0 1px rgba(214, 40, 57, 0.25);
+}
+/* Lucine che si accendono a turno (albero e filo sotto l'header) */
+@keyframes natale-twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+.natale-twinkle {
+  animation: natale-twinkle 2.4s ease-in-out infinite;
+}
+/* Neve: ogni fiocco scende, ondeggia e gira con tempi suoi */
+.natale-flake {
+  position: absolute;
+  top: 0;
+  animation: natale-fall var(--fall, 20s) linear var(--fall-delay, 0s) infinite;
+}
+@keyframes natale-fall {
+  from {
+    transform: translate3d(0, -5vh, 0);
+  }
+  to {
+    transform: translate3d(0, 105vh, 0);
+  }
+}
+.natale-sway {
+  animation: natale-sway var(--sway, 4s) ease-in-out infinite alternate;
+}
+@keyframes natale-sway {
+  from {
+    transform: translateX(-14px);
+  }
+  to {
+    transform: translateX(14px);
+  }
+}
+.natale-spin {
+  animation: natale-spin 9s linear infinite;
+}
+@keyframes natale-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .natale-snow {
+    display: none;
+  }
+  .natale-twinkle {
+    animation: none;
+  }
+}
+
 /* In stampa (es. schede del gestionale /scuole) non escono messaggi a comparsa né i pulsanti dei cookie */
 @media print {
   body > section[aria-label^="Notifications"],

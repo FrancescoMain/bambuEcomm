@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { Phone } from "lucide-react";
-import type { StoreSettings } from "@/lib/types";
+import type { SeasonalTheme, StoreSettings } from "@/lib/types";
 import { FacebookIcon, InstagramIcon, TikTokIcon } from "./icons";
+import { SEASON_LOOK } from "./seasonal/look";
 import { withThreshold } from "@/lib/format";
 import { cn } from "@/lib/cn";
 
 /** Barra messaggi in alto: i testi si modificano da Pannello → Impostazioni */
-export function TopBar({ settings, halloween = false }: { settings: StoreSettings; halloween?: boolean }) {
+export function TopBar({ settings, tema = null }: { settings: StoreSettings; tema?: SeasonalTheme | null }) {
   const messages = settings.topBar.attivo ? settings.topBar.messaggi : [];
   const [index, setIndex] = useState(0);
 
@@ -22,12 +23,7 @@ export function TopBar({ settings, halloween = false }: { settings: StoreSetting
   const { social, contatti } = settings;
 
   return (
-    <div
-      className={cn(
-        "text-[13px] text-white",
-        halloween ? "bg-gradient-to-r from-[#1b0f2e] via-[#3b1760] to-[#1b0f2e]" : "bg-ink"
-      )}
-    >
+    <div className={cn("text-[13px] text-white", tema ? SEASON_LOOK[tema].topBar : "bg-ink")}>
       <div className="container flex h-9 items-center justify-between gap-4">
         <div className="hidden items-center gap-3 sm:flex">
           {social.instagram && (

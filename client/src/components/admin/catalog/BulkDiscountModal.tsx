@@ -14,9 +14,13 @@ import { SalePreview } from "./SalePreview";
 import { Segmented } from "./Segmented";
 import { computeSale, dateInputToIso, dateRangeError, isPastDate, pluralize } from "./utils";
 
-export type BulkDiscountTarget =
+export type BulkDiscountTarget = (
   | { kind: "products"; ids: number[] }
-  | { kind: "category"; categoryId: number | null };
+  | { kind: "category"; categoryId: number | null }
+) & {
+  /** Date proposte (AAAA-MM-GG), es. il periodo del tema stagionale: accendono già la programmazione */
+  range?: { start: string; end: string };
+};
 
 /** Sconto in percentuale su più prodotti insieme o su un'intera categoria */
 export function BulkDiscountModal({
@@ -60,8 +64,8 @@ function BulkDiscountForm({
   const [action, setAction] = useState<"apply" | "remove">("apply");
   const [percent, setPercent] = useState("");
   const [categoryId, setCategoryId] = useState<number | null>(target.kind === "category" ? target.categoryId : null);
-  const [schedule, setSchedule] = useState(false);
-  const [range, setRange] = useState({ start: "", end: "" });
+  const [schedule, setSchedule] = useState(!!(target.range?.start || target.range?.end));
+  const [range, setRange] = useState(target.range ?? { start: "", end: "" });
   const [touched, setTouched] = useState(false);
   const [saving, setSaving] = useState(false);
   const needsCategory = target.kind === "category" && !target.categoryId;

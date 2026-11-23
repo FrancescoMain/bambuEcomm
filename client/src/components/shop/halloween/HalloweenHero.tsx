@@ -3,7 +3,18 @@ import { ArrowRight } from "lucide-react";
 import { Bat, Moon, Pumpkin } from "./art";
 
 /** Banner notturno in cima alla home durante il periodo di Halloween */
-export function HalloweenHero({ titolo, sottotitolo, href }: { titolo: string; sottotitolo: string; href: string | null }) {
+export function HalloweenHero({
+  titolo,
+  sottotitolo,
+  href,
+  sconto = null,
+}: {
+  titolo: string;
+  sottotitolo: string;
+  href: string | null;
+  /** Sconto più alto in corso sui prodotti della categoria (in %), se c'è */
+  sconto?: number | null;
+}) {
   return (
     <section className="relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-[#1b0f2e] via-[#2c1248] to-[#120a1f] text-white">
       {/* stelline */}
@@ -21,9 +32,16 @@ export function HalloweenHero({ titolo, sottotitolo, href }: { titolo: string; s
 
       <div className="grid items-center gap-6 p-7 sm:p-10 md:grid-cols-[minmax(0,1fr)_auto] lg:p-14">
         <div className="max-w-xl">
-          <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-orange px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#1b0f2e]">
-            Speciale Halloween
-          </span>
+          <div className="flex flex-wrap gap-2">
+            <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-orange px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#1b0f2e]">
+              Speciale Halloween
+            </span>
+            {sconto ? (
+              <span className="inline-flex w-fit items-center rounded-full bg-white px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#1b0f2e]">
+                Sconti fino al -{sconto}%
+              </span>
+            ) : null}
+          </div>
           <h2 className="mt-4 text-balance text-4xl font-extrabold leading-[1.05] text-white sm:text-5xl lg:text-6xl">
             {titolo}
           </h2>

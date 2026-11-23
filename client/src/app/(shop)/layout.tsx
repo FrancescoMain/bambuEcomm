@@ -3,6 +3,7 @@ import { Footer } from "@/components/shop/Footer";
 import { WhatsAppButton } from "@/components/shop/WhatsAppButton";
 import { NewsletterPopup } from "@/components/shop/NewsletterPopup";
 import { HalloweenBats } from "@/components/shop/halloween/HalloweenBats";
+import { ChristmasSnow } from "@/components/shop/natale/ChristmasSnow";
 import { getCategoryTree, getSettings } from "@/lib/api/server";
 import { activeSeasonalTheme } from "@/lib/seasonal";
 import type { CategoryNode } from "@/lib/types";
@@ -68,6 +69,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
       </main>
       <Footer tree={tree} settings={settings} />
       {tema === "halloween" && <HalloweenBats />}
+      {tema === "natale" && <ChristmasSnow />}
       <WhatsAppButton number={settings.contatti.whatsapp} />
       {settings.newsletterPopup.attivo && (
         <NewsletterPopup

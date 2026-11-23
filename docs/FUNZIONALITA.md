@@ -94,7 +94,7 @@ Legenda: ✅ fatto · ⚙️ fatto, va attivato o configurato · 💬 da decider
 | Newsletter + popup | ✅ Popup attivabile dal pannello |
 | Collezioni promozionali | ✅ Pagina Offerte, Novità, selezione in evidenza |
 | Gift card | 💬 Da decidere: implicazioni fiscali (buoni multiuso) |
-| Tema stagionale e conto alla rovescia | ✅ Conto alla rovescia attivabile dal pannello (es. rientro a scuola) |
+| Tema stagionale e conto alla rovescia | ✅ Tema Halloween o Natale con periodo, categoria in evidenza e sconto sulla categoria (Impostazioni → Tema stagionale); conto alla rovescia attivabile dal pannello (es. rientro a scuola) |
 | Gioco "caccia alla zucca" | ➖ Disattivato anche su Varzi |
 | Prenotazioni (preorder) | 💬 |
 

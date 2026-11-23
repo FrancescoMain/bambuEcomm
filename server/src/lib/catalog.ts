@@ -169,7 +169,12 @@ const buildOrder = (sort: ProductSort, inStockFirst: boolean, search?: string): 
       keys.push(Prisma.sql`lower(p."titolo") DESC`);
       break;
     case "discount":
-      keys.push(Prisma.sql`(p."prezzo" - ${EFFECTIVE_PRICE}) / NULLIF(p."prezzo", 0) DESC`);
+      // A parità di sconto (anche zero, nei caroselli dei temi) prima quelli in evidenza
+      keys.push(
+        Prisma.sql`(p."prezzo" - ${EFFECTIVE_PRICE}) / NULLIF(p."prezzo", 0) DESC`,
+        Prisma.sql`p."inEvidenza" DESC`,
+        Prisma.sql`p."createdAt" DESC`
+      );
       break;
     case "bestseller":
       keys.push(Prisma.sql`${SOLD_QTY} DESC`, Prisma.sql`p."inEvidenza" DESC`, Prisma.sql`p."createdAt" DESC`);

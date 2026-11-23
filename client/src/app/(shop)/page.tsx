@@ -6,11 +6,30 @@ import { StoreSection } from "@/components/home/StoreSection";
 import { ProductCarousel } from "@/components/shop/ProductCarousel";
 import { PostCard } from "@/components/shop/PostCard";
 import { SectionHeading } from "@/components/ui/SectionHeading";
-import { HalloweenHero } from "@/components/shop/halloween/HalloweenHero";
+import { SeasonalHero } from "@/components/shop/seasonal/look";
 import { getCategories, getPosts, getProducts, getSettings } from "@/lib/api/server";
 import { activeSeasonalTheme } from "@/lib/seasonal";
-import { toCardProduct } from "@/lib/types";
+import { toCardProduct, type SeasonalTheme } from "@/lib/types";
 import { SITE_URL, categoryPath } from "@/lib/urls";
+
+/** Carosello sotto il banner del tema: i prodotti scontati vengono per primi */
+const SEASON_CAROUSEL: Record<
+  SeasonalTheme,
+  { title: string; subtitle: (sconto: number | null) => string; linkLabel: string; accent: string }
+> = {
+  halloween: {
+    title: "Idee per Halloween",
+    subtitle: (sconto) => (sconto ? `Dolcetto o scherzetto? Sconti fino al -${sconto}%` : "Dolcetto o scherzetto? Scegli da qui"),
+    linkLabel: "Tutta la collezione",
+    accent: "halloween-stripe",
+  },
+  natale: {
+    title: "Idee regalo di Natale",
+    subtitle: (sconto) => (sconto ? `Regali per tutti, con sconti fino al -${sconto}%` : "Regali per grandi e piccoli"),
+    linkLabel: "Tutti i regali",
+    accent: "natale-stripe",
+  },
+};
 
 // La home si rigenera da sola ogni minuto (o subito dopo una modifica admin)
 export const revalidate = 60;
@@ -23,36 +42,38 @@ export const metadata: Metadata = {
 export default async function HomePage() {
   const settings = await getSettings();
   const stagione = settings.temaStagionale;
-  const halloween = activeSeasonalTheme(stagione) === "halloween";
-  const [offerte, selezione, bestseller, novita, posts, categories, halloweenProducts] = await Promise.all([
+  const tema = activeSeasonalTheme(stagione);
+  const themeCategoryId = tema ? stagione.categoriaId : null;
+  const [offerte, selezione, bestseller, novita, posts, categories, themeProducts] = await Promise.all([
     getProducts({ onSale: true, available: true, sort: "discount", limit: 12 }),
     getProducts({ featured: true, available: true, limit: 12 }),
     getProducts({ sort: "bestseller", available: true, limit: 12 }),
     getProducts({ sort: "newest", available: true, limit: 12 }),
     getPosts(3),
-    halloween && stagione.categoriaId ? getCategories() : Promise.resolve([]),
-    halloween && stagione.categoriaId
-      ? getProducts({ categoryId: stagione.categoriaId, available: true, sort: "featured", limit: 12 })
-      : null,
+    themeCategoryId ? getCategories() : Promise.resolve([]),
+    themeCategoryId ? getProducts({ categoryId: themeCategoryId, available: true, sort: "discount", limit: 12 }) : null,
   ]);
-  const halloweenCategory = categories.find((c) => c.id === stagione.categoriaId);
-  const halloweenHref = halloweenCategory ? categoryPath(halloweenCategory) : null;
+  const themeCategory = categories.find((c) => c.id === themeCategoryId);
+  const themeHref = themeCategory ? categoryPath(themeCategory) : null;
+  // Lo sconto più alto in corso nella categoria del tema, per il banner e il carosello
+  const sconto = Math.round(Math.max(0, ...(themeProducts?.data ?? []).map((p) => p.scontoPercentuale ?? 0))) || null;
+  const carousel = tema ? SEASON_CAROUSEL[tema] : null;
 
   return (
     <div className="container space-y-14 pt-5 sm:space-y-20 sm:pt-8">
-      {halloween && (
+      {tema && carousel && (
         <div className="space-y-8">
-          <HalloweenHero titolo={stagione.titolo} sottotitolo={stagione.sottotitolo} href={halloweenHref} />
-          {halloweenProducts && halloweenProducts.data.length > 0 && (
+          <SeasonalHero tema={tema} titolo={stagione.titolo} sottotitolo={stagione.sottotitolo} href={themeHref} sconto={sconto} />
+          {themeProducts && themeProducts.data.length > 0 && (
             <section>
               <SectionHeading
-                title="Idee per Halloween"
-                subtitle="Dolcetto o scherzetto? Scegli da qui"
-                href={halloweenHref ?? undefined}
-                linkLabel="Tutta la collezione"
-                accent="halloween-stripe"
+                title={carousel.title}
+                subtitle={carousel.subtitle(sconto)}
+                href={themeHref ?? undefined}
+                linkLabel={carousel.linkLabel}
+                accent={carousel.accent}
               />
-              <ProductCarousel products={halloweenProducts.data.map(toCardProduct)} />
+              <ProductCarousel products={themeProducts.data.map(toCardProduct)} />
             </section>
           )}
         </div>

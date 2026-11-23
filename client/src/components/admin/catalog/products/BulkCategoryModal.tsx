@@ -6,8 +6,17 @@ import { Modal } from "@/components/ui/Drawer";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Field";
 import { api, errorMessage, revalidateStorefront } from "@/lib/api/client";
+import { SEASONAL_PRESETS, romeToday } from "@/lib/seasonal";
 import { indentLabel, type FlatCategory } from "../categories";
 import { pluralize } from "../utils";
+
+/** Nome della categoria del tema del periodo: Halloween a settembre e ottobre, Natale da novembre a gennaio */
+const seasonCategoryName = () => {
+  const month = Number(romeToday().slice(5, 7));
+  if (month >= 11 || month === 1) return SEASONAL_PRESETS.natale.categoria.nome;
+  if (month >= 9) return SEASONAL_PRESETS.halloween.categoria.nome;
+  return null;
+};
 
 /** Aggiunge (o toglie) una categoria a tutti i prodotti selezionati, senza toccare le altre */
 export function BulkCategoryModal({
@@ -26,9 +35,10 @@ export function BulkCategoryModal({
 
   useEffect(() => {
     if (!ids) return;
-    // Proposta comoda nel periodo di Halloween
-    const halloween = categories.find((c) => c.name.trim().toLowerCase() === "halloween");
-    setCategoryId((current) => current || (halloween ? String(halloween.id) : ""));
+    // Proposta comoda nel periodo di Halloween o di Natale
+    const name = seasonCategoryName()?.toLowerCase();
+    const seasonal = name ? categories.find((c) => c.name.trim().toLowerCase() === name) : undefined;
+    setCategoryId((current) => current || (seasonal ? String(seasonal.id) : ""));
   }, [ids, categories]);
 
   const run = async (mode: "add" | "remove") => {
