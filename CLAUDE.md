@@ -49,6 +49,14 @@ devono restare additive: per qualche minuto la versione precedente gira sul nuov
 - Checkout: `POST /api/checkout-session` crea l'ordine `AWAITING_PAYMENT` e la sessione Stripe con solo
   `metadata.orderId`; il webhook (`src/routes/webhook.routes.ts`) conferma l'ordine in modo idempotente.
 
+## Lavoro con Claude
+- Le richieste arrivano spesso di seconda mano dal negozio («lui mi ha chiesto…»): elenchi di
+  funzioni e riepiloghi vanno scritti in modo che si possano girare a un titolare non tecnico.
+- Il DB locale `bambu` (container `bambu-pg`, porta 54329) lo usa anche Francesco mentre provi:
+  niente `pg_restore --clean` né ripristini su `bambu` senza il suo via. Per le prove automatiche
+  crea un database a parte nello stesso container (`createdb bambu_prova` + `pg_dump | pg_restore`)
+  e punta un'API di prova su un'altra porta.
+
 ## Convenzioni
 - Testi dell'interfaccia e commenti in italiano.
 - Migrazioni Prisma solo additive; i nomi dei campi seguono lo schema esistente (italiano).
