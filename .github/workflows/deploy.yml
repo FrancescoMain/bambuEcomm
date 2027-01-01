@@ -80,3 +80,24 @@ jobs:
             -t "$IMMAGINI/sito:$GITHUB_SHA" client
           docker push "$IMMAGINI/api:$GITHUB_SHA"
           docker push "$IMMAGINI/sito:$GITHUB_SHA"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: server
+      - name: Migrazioni del database
+        working-directory: server
+        run: |
+          umask 077
+          cartella=$(mktemp -d)
+          trap 'rm -rf "$cartella"' EXIT
+          gcloud secrets versions access latest --secret=bambu-api-env --project="$PROGETTO" --out-file="$cartella/api.env"
+          esito=0
+          node --env-file="$cartella/api.env" node_modules/prisma/build/index.js migrate deploy > "$cartella/prisma.log" 2>&1 || esito=$?
+          grep -oE 'P[0-9]{4}|[0-9]{14}_[A-Za-z0-9_]+' "$cartella/prisma.log" | sort -u || true
+          if [ "$esito" -eq 0 ]; then
+            echo "Migrazioni applicate"
+          else
+            echo "Migrazioni fallite (uscita $esito)"
+          fi
+          exit "$esito"
