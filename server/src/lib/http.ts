@@ -108,6 +108,10 @@ export const revalidateStorefront = (tags: string[]): void => {
   );
 };
 
+export const ipCliente = (req: Request): string => {
+  throw new Error("Da implementare");
+};
+
 /**
  * Limite di richieste per IP (in memoria, per istanza): basta a fermare
  * l'invio ripetuto di form pubblici (contatti, newsletter, recensioni).
