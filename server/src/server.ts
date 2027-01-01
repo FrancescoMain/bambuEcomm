@@ -56,9 +56,6 @@ app.use(cors());
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true }));
 
-// Pulizia notturna chiamabile da un pianificatore esterno (issue #15)
-app.use("/api", cronRoutes);
-
 // Log solo di richieste lente o fallite: il log di ogni richiesta costa tempo
 // e rende illeggibili i log di Vercel.
 app.use((req: Request, res: Response, next: NextFunction) => {
@@ -97,6 +94,8 @@ app.use("/api/cart", cartRoutes);
 app.use("/api/promotions", promotionRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api", checkoutRoutes);
+// Pulizia notturna chiamabile da un pianificatore esterno (issue #15)
+app.use("/api", cronRoutes);
 app.use("/api/variants", variantRoutes);
 app.use("/api/email", emailRoutes);
 app.use("/api/dashboard", dashboardRoutes);

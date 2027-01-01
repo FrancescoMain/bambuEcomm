@@ -153,3 +153,27 @@ test("AC4: errore del database risponde 500 senza dettagli dell'errore", async (
     errore.mock.restore();
   }
 });
+
+test("la risposta della pulizia finisce nel log delle richieste lente o fallite", async () => {
+  process.env.CRON_SECRET = "segreto-di-prova";
+  stato.erroreTransazione = new Error("errore di prova");
+  const log = mock.method(console, "log", () => {});
+  const errore = mock.method(console, "error", () => {});
+  try {
+    const r = await fetch(`${url}/api/cleanup-carts`, {
+      method: "POST",
+      headers: { Authorization: "Bearer segreto-di-prova" },
+    });
+    assert.equal(r.status, 500);
+    const righe = log.mock.calls
+      .map((c) => c.arguments[0])
+      .filter((a) => typeof a === "string" && a.includes("/api/cleanup-carts"));
+    assert.ok(
+      righe.some((riga) => /POST \/api\/cleanup-carts 500 \d+ms/.test(riga as string)),
+      `attesa una riga di log con metodo, URL, stato e durata, ottenute: ${JSON.stringify(righe)}`
+    );
+  } finally {
+    log.mock.restore();
+    errore.mock.restore();
+  }
+});
