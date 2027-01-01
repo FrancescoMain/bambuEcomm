@@ -1,4 +1,5 @@
 import { getProducts, getSettings } from "@/lib/api/server";
+import { allaVisita } from "@/lib/hosting";
 import { SITE_URL, productPath } from "@/lib/urls";
 
 export const revalidate = 3600;
@@ -11,6 +12,7 @@ const esc = (s: string) =>
  * URL da inserire in Merchant Center: https://<dominio>/feed/google
  */
 export async function GET() {
+  await allaVisita();
   const [settings, first] = await Promise.all([getSettings(), getProducts({ limit: 100, page: 1 }, 3600)]);
   const rest = await Promise.all(
     Array.from({ length: Math.max(0, first.totalPages - 1) }, (_, i) => getProducts({ limit: 100, page: i + 2 }, 3600))
