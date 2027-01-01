@@ -1,7 +1,12 @@
 import type { NextConfig } from "next";
 
+// Su Google Cloud Run il disco è memoria: niente ISR su disco e niente cache
+// della CDN fuori dalle risorse statiche.
+const hostingGoogle = process.env.HOSTING === "google";
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  ...(hostingGoogle ? { output: "standalone" as const } : {}),
   images: {
     // Le immagini prodotto sono su Cloudinary: il loader chiede direttamente a
     // Cloudinary la versione ridimensionata in WebP/AVIF (nessun costo Vercel).
@@ -14,7 +19,28 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     optimizePackageImports: ["lucide-react", "date-fns", "recharts"],
+    ...(hostingGoogle ? { isrFlushToDisk: false } : {}),
   },
+  // Se combaciano entrambe le regole vince l'ultima, per questo quella delle
+  // immagini va dopo quella generale.
+  ...(hostingGoogle
+    ? {
+        async headers() {
+          return [
+            {
+              source: "/((?!_next/static/).*)",
+              headers: [{ key: "Cache-Control", value: "private, no-cache" }],
+            },
+            {
+              source: "/((?!_next/static/).*\\.(?:png|jpg|webp|svg|ico))",
+              headers: [
+                { key: "Cache-Control", value: "public, max-age=3600, s-maxage=86400" },
+              ],
+            },
+          ];
+        },
+      }
+    : {}),
   async redirects() {
     return [
       { source: "/cart", destination: "/carrello", permanent: true },
