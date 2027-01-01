@@ -59,7 +59,7 @@ export function ImportProgress({
           </h2>
           <p className="text-sm text-ink-muted">
             {running
-              ? "Puoi restare su questa pagina o tornarci più tardi: l'importazione continua da sola."
+              ? "Tieni aperta questa pagina fino alla fine."
               : fileName
                 ? `File: ${fileName}`
                 : "Ecco il riepilogo."}
