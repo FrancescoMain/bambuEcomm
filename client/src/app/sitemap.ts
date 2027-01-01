@@ -1,11 +1,13 @@
 import type { MetadataRoute } from "next";
 import { getBrands, getCategories, getPosts, getProducts } from "@/lib/api/server";
+import { allaVisita } from "@/lib/hosting";
 import { SITE_URL, brandPath, productPath } from "@/lib/urls";
 
 export const revalidate = 3600;
 
 /** Sitemap dinamica: pagine, categorie, prodotti (con immagini) e articoli del blog */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  await allaVisita();
   const now = new Date();
   const pages = [
     ["", 1, "daily"],
