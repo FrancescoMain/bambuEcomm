@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, CalendarDays } from "lucide-react";
 import { getPost, getPosts } from "@/lib/api/server";
+import { allaVisita, suGoogle } from "@/lib/hosting";
 import { formatDate } from "@/lib/format";
 import { SITE_NAME, SITE_URL, absoluteUrl } from "@/lib/urls";
 import { Breadcrumbs } from "@/components/shop/Breadcrumbs";
@@ -19,6 +20,7 @@ type Props = { params: Promise<{ slug: string }> };
 
 // Articoli già pubblicati generati in anticipo; i nuovi al primo accesso
 export async function generateStaticParams() {
+  if (suGoogle) return [{ slug: "0" }];
   const posts = await getPosts(50);
   return posts.map((p) => ({ slug: p.slug }));
 }
@@ -27,6 +29,7 @@ const description = (text: string | null | undefined, fallback: string) =>
   (text || fallback).replace(/[#*_>`\[\]]/g, "").replace(/\s+/g, " ").trim().slice(0, 160);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  await allaVisita();
   const { slug } = await params;
   const post = await getPost(slug);
   if (!post) return { title: "Articolo non trovato", robots: { index: false } };
@@ -50,6 +53,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function BlogPostPage({ params }: Props) {
+  await allaVisita();
   const { slug } = await params;
   const [post, recent] = await Promise.all([getPost(slug), getPosts(4)]);
   if (!post) notFound();

@@ -5,11 +5,13 @@ import { NewsletterPopup } from "@/components/shop/NewsletterPopup";
 import { HalloweenBats } from "@/components/shop/halloween/HalloweenBats";
 import { ChristmasSnow } from "@/components/shop/natale/ChristmasSnow";
 import { getCategoryTree, getSettings } from "@/lib/api/server";
+import { allaVisita } from "@/lib/hosting";
 import { activeSeasonalTheme } from "@/lib/seasonal";
 import type { CategoryNode } from "@/lib/types";
 import { SITE_URL } from "@/lib/urls";
 
 export default async function ShopLayout({ children }: { children: React.ReactNode }) {
+  await allaVisita();
   const [tree, settings] = await Promise.all([getCategoryTree(), getSettings()]);
   // Il periodo si ricontrolla a ogni rigenerazione della pagina (al massimo ogni 5 minuti)
   const tema = activeSeasonalTheme(settings.temaStagionale);
