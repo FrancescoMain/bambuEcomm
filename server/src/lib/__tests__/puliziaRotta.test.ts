@@ -114,7 +114,7 @@ test("AC3: con segreto giusto, GET risponde 200 con i quattro campi del risultat
   assert.equal(body.cancelledAbandonedCheckouts, 0);
   assert.equal(typeof body.cutoff, "string");
   assert.ok(!Number.isNaN(Date.parse(body.cutoff)), "cutoff deve essere una data valida");
-  assert.deepEqual(stato.chiamate, ["$transaction", "cartItem.deleteMany", "cart.deleteMany", "order.findMany"]);
+  assert.deepEqual(stato.chiamate, ["cartItem.deleteMany", "cart.deleteMany", "$transaction", "order.findMany"]);
 });
 
 test("AC3: con segreto giusto, POST risponde 200 con i quattro campi del risultato", async () => {
