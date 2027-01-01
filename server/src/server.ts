@@ -40,6 +40,7 @@ import {
   authorizeRole,
 } from "./middleware/auth.middleware";
 import prisma from "./lib/prisma";
+import { attendiLavori } from "./lib/http";
 
 const app: Express = express();
 const port = process.env.PORT || 5000;
@@ -47,6 +48,7 @@ const port = process.env.PORT || 5000;
 app.disable("x-powered-by");
 
 // Il webhook Stripe ha bisogno del body raw: va montato PRIMA di express.json()
+app.use(attendiLavori);
 app.use("/api", webhookRoutes);
 
 app.use(cors());

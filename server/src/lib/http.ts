@@ -1,18 +1,49 @@
 import { Request, Response, NextFunction, RequestHandler } from "express";
-import { waitUntil } from "@vercel/functions";
+import { AsyncLocalStorage } from "node:async_hooks";
+
+const lavoriRichiesta = new AsyncLocalStorage<Set<Promise<void>>>();
 
 /**
- * Esegue un lavoro dopo aver risposto al client. Su Vercel la funzione viene
- * congelata appena inviata la risposta: waitUntil la tiene viva finché il
- * lavoro non è finito. In locale è un semplice fire-and-forget.
+ * Esegue un lavoro dopo aver risposto al client. Dentro una richiesta il lavoro
+ * entra nell'elenco di `attendiLavori`, che chiude la risposta solo a lavori
+ * finiti (su Cloud Run la CPU si ferma appena la risposta parte). Fuori da una
+ * richiesta è un semplice fire-and-forget.
  */
 export const runInBackground = (task: Promise<unknown>): void => {
-  const safe = task.catch((error) => console.error("Errore attività in background:", error));
-  try {
-    waitUntil(safe);
-  } catch {
-    // fuori da Vercel waitUntil non è disponibile: la promise prosegue comunque
-  }
+  const safe = task
+    .catch((error) => console.error("Errore attività in background:", error))
+    .then(() => {});
+  const lavori = lavoriRichiesta.getStore();
+  if (!lavori) return;
+  lavori.add(safe);
+  void safe.then(() => lavori.delete(safe));
+};
+
+/**
+ * Tiene l'elenco dei lavori in background di ogni richiesta e rimanda la fine
+ * della risposta finché l'elenco non è vuoto, compresi i lavori aggiunti nel
+ * frattempo.
+ */
+export const attendiLavori: RequestHandler = (req, res, next) => {
+  const lavori = new Set<Promise<void>>();
+  const endOriginale = res.end;
+  let inAttesa = false;
+
+  res.end = function (this: Response, ...args: unknown[]) {
+    if (lavori.size === 0) {
+      return (endOriginale as (...a: unknown[]) => Response).apply(this, args);
+    }
+    if (inAttesa) return this;
+    inAttesa = true;
+    if (!this.headersSent) this.writeHead(this.statusCode);
+    void (async () => {
+      while (lavori.size > 0) await Promise.all([...lavori]);
+      (endOriginale as (...a: unknown[]) => Response).apply(this, args);
+    })();
+    return this;
+  } as Response["end"];
+
+  lavoriRichiesta.run(lavori, next);
 };
 
 /**
