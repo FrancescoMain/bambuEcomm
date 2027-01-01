@@ -45,6 +45,8 @@ export function ImportProducts() {
   const totalBefore = useRef<number | null>(null);
   const cancelRequested = useRef(false);
   const lastProgress = useRef<number | null>(null);
+  // jobId il cui invio (POST) è ancora in corso: finché dura, un 404 vuol dire "non ancora partita"
+  const sending = useRef<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
   const running = !!jobId && !finished;
@@ -78,6 +80,7 @@ export function ImportProducts() {
     if (!jobId || finished) return;
     let alive = true;
     const tick = async () => {
+      const wasSending = sending.current === jobId;
       try {
         const raw = await api<ImportStatus>("/products/import/status", { query: { jobId } });
         if (!alive) return;
@@ -101,6 +104,7 @@ export function ImportProducts() {
       } catch (e) {
         if (!alive) return;
         if (e instanceof ApiError && e.status === 404) {
+          if (wasSending) return;
           setFatal("Non trovo più questa importazione: il server potrebbe essere stato riavviato. Controlla i prodotti e, se serve, riprova.");
           void finish({ progress: 0, status: "error" });
         }
@@ -136,16 +140,24 @@ export function ImportProducts() {
     setFinished(false);
     cancelRequested.current = false;
     lastProgress.current = null;
+    totalBefore.current = await countProducts();
+    const id = crypto.randomUUID();
     try {
-      totalBefore.current = await countProducts();
       const form = new FormData();
+      form.append("jobId", id);
       form.append("file", file);
+      sending.current = id;
+      setJobId(id);
       const res = await api<{ jobId: string; alreadyActive?: boolean }>("/products/import", { method: "POST", body: form });
       if (res.alreadyActive) toast.info("C'era già un'importazione in corso: ne mostro l'avanzamento.");
-      setJobId(res.jobId);
+      if (res.jobId !== id) setJobId(res.jobId);
     } catch (e) {
-      toast.error(errorMessage(e, "Caricamento del file non riuscito."));
+      if (lastProgress.current === null) {
+        toast.error(errorMessage(e, "Caricamento del file non riuscito."));
+        setJobId((ora) => (ora === id ? null : ora));
+      }
     } finally {
+      if (sending.current === id) sending.current = null;
       setUploading(false);
     }
   };
@@ -265,7 +277,7 @@ export function ImportProducts() {
               />
               <div className="mt-6 flex flex-wrap gap-2">
                 {running ? (
-                  <Button variant="outline" onClick={() => void cancel()} loading={cancelling} disabled={status?.status === "cancelled"}>
+                  <Button variant="outline" onClick={() => void cancel()} loading={cancelling} disabled={!status || status.status === "cancelled"}>
                     <XCircle className="h-4 w-4" /> Interrompi importazione
                   </Button>
                 ) : (
