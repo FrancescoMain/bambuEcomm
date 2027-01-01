@@ -15,6 +15,10 @@ export const runInBackground = (task: Promise<unknown>): void => {
   }
 };
 
+export const attendiLavori: RequestHandler = (req, res, next) => {
+  throw new Error("Da implementare");
+};
+
 /**
  * Cache CDN per le GET pubbliche (catalogo, categorie, impostazioni).
  * Vercel serve la risposta dalla edge per `sMaxAge` secondi e, scaduto quel
