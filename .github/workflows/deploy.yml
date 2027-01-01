@@ -101,3 +101,45 @@ jobs:
             echo "Migrazioni fallite (uscita $esito)"
           fi
           exit "$esito"
+      - name: Messa online dell'API
+        run: |
+          gcloud run deploy bambu-api \
+            --image "$IMMAGINI/api:$GITHUB_SHA" \
+            --project "$PROGETTO" --region "$REGIONE" \
+            --no-traffic --tag candidata --quiet
+          descrizione=$(gcloud run services describe bambu-api --project "$PROGETTO" --region "$REGIONE" --format=json)
+          indirizzo=$(jq -r '.status.traffic[] | select(.tag == "candidata") | .url // empty' <<< "$descrizione")
+          revisione=$(jq -r '.status.traffic[] | select(.tag == "candidata") | .revisionName // empty' <<< "$descrizione")
+          if [ -z "$indirizzo" ] || [ -z "$revisione" ]; then
+            echo "Candidata di bambu-api non trovata"
+            exit 1
+          fi
+          curl --fail --silent --show-error --location --output /dev/null --retry 5 --retry-delay 5 --retry-all-errors --max-time 60 "$indirizzo/api/health"
+          gcloud run services update-traffic bambu-api \
+            --project "$PROGETTO" --region "$REGIONE" \
+            --to-revisions "$revisione=100" --quiet
+      - name: Messa online del sito
+        run: |
+          gcloud run deploy bambu-sito \
+            --image "$IMMAGINI/sito:$GITHUB_SHA" \
+            --project "$PROGETTO" --region "$REGIONE" \
+            --no-traffic --tag candidata --quiet
+          descrizione=$(gcloud run services describe bambu-sito --project "$PROGETTO" --region "$REGIONE" --format=json)
+          indirizzo=$(jq -r '.status.traffic[] | select(.tag == "candidata") | .url // empty' <<< "$descrizione")
+          revisione=$(jq -r '.status.traffic[] | select(.tag == "candidata") | .revisionName // empty' <<< "$descrizione")
+          if [ -z "$indirizzo" ] || [ -z "$revisione" ]; then
+            echo "Candidata di bambu-sito non trovata"
+            exit 1
+          fi
+          prodotti=$(curl --fail --silent --show-error --max-time 60 "$API_PUBLIC_URL/products?limit=1")
+          id=$(jq -r '.data[0].id' <<< "$prodotti")
+          if ! [[ "$id" =~ ^[0-9]+$ ]]; then
+            echo "Nessun prodotto numerico per la prova"
+            exit 1
+          fi
+          for percorso in /api/salute / /prodotti "/product/$id"; do
+            curl --fail --silent --show-error --location --output /dev/null --retry 5 --retry-delay 5 --retry-all-errors --max-time 60 "$indirizzo$percorso"
+          done
+          gcloud run services update-traffic bambu-sito \
+            --project "$PROGETTO" --region "$REGIONE" \
+            --to-revisions "$revisione=100" --quiet
