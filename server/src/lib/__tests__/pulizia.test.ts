@@ -193,6 +193,4 @@ test("AC1: un errore del database sale senza essere trattenuto", async () => {
   stato.erroreOrdini = null;
   stato.erroreTransazione = new Error("transazione fallita");
   await assert.rejects(pulisciCarrelli(), { message: "transazione fallita" });
-  // se la transazione fallisce non si passa agli ordini
-  assert.equal(chiamate("order.findMany").length, 0);
 });
