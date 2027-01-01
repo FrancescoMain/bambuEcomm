@@ -86,7 +86,9 @@ Dopo il deploy l'intestazione `x-vercel-id` delle risposte dell'API deve contene
 - **Variabili del sito**: `HOSTING=google`, già nell'immagine; `REVALIDATE_SECRET` dal segreto
   `bambu-revalidate`, uguale a quello dell'API.
 - **Pubblicazione**: `.github/workflows/deploy.yml` a ogni push su `main`, solo se `GCP_DEPLOY` vale `true`:
-  prove, immagini, migrazioni, API, sito. Se un passo fallisce resta online la versione di prima.
+  prove, immagini, migrazioni, API, sito. Se fallisce un passo prima che il traffico passi alla nuova API,
+  resta online la versione di prima; se fallisce il sito, l'API nuova è già online con il sito vecchio:
+  per riportarla indietro vedi «Tornare indietro». Le migrazioni applicate restano.
   Deposito delle immagini: `bambu`. Variabili del repo: `GCP_DEPLOY`, `GCP_PROJECT_ID`, `GCP_WIF_PROVIDER`,
   `GCP_DEPLOY_SA`, `API_PUBLIC_URL` (con `/api` finale), `SITE_URL`, `META_PIXEL_ID`. Nessun segreto su GitHub.
 - **Tornare indietro**: `gcloud run services update-traffic <servizio> --region=europe-west1 --to-revisions=<revisione>=100`;
