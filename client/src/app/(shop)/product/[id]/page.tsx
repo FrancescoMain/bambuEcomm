@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { Lock, RotateCcw, ShieldCheck, Store, Truck } from "lucide-react";
 import { getProduct, getProducts, getRelated, getReviews, getSettings } from "@/lib/api/server";
+import { allaVisita, suGoogle } from "@/lib/hosting";
 import { toCardProduct } from "@/lib/types";
 import { formatDate, formatPrice } from "@/lib/format";
 import { absoluteUrl, brandPath, categoryPath, productPath, whatsappUrl } from "@/lib/urls";
@@ -24,6 +25,7 @@ type Props = { params: Promise<{ id: string }> };
 
 // I prodotti più venduti vengono pre-generati al deploy, gli altri al primo accesso
 export async function generateStaticParams() {
+  if (suGoogle) return [{ id: "0" }];
   const top = await getProducts({ sort: "bestseller", limit: 40 });
   return top.data.map((p) => ({ id: productPath(p).replace("/product/", "") }));
 }
@@ -37,6 +39,7 @@ const loadProduct = async (raw: string) => {
 const plain = (text: string | null | undefined) => (text || "").replace(/\s+/g, " ").trim();
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  await allaVisita();
   const { id } = await params;
   const product = await loadProduct(id);
   if (!product) return { title: "Prodotto non trovato", robots: { index: false } };
@@ -61,6 +64,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function ProductPage({ params }: Props) {
+  await allaVisita();
   const { id: raw } = await params;
   const product = await loadProduct(raw);
   if (!product) notFound();
