@@ -78,7 +78,12 @@ app.get("/api/health", async (req: Request, res: Response) => {
   const start = Date.now();
   try {
     await prisma.$queryRaw`SELECT 1`;
-    res.json({ ok: true, dbMs: Date.now() - start, region: process.env.VERCEL_REGION || null });
+    res.json({
+      ok: true,
+      dbMs: Date.now() - start,
+      region: process.env.VERCEL_REGION || null,
+      revision: process.env.K_REVISION || null,
+    });
   } catch (error) {
     res.status(503).json({ ok: false, error: (error as Error).message });
   }
@@ -133,8 +138,21 @@ app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
 
 // In locale avviamo il server; su Vercel l'app viene esportata come handler.
 if (!process.env.VERCEL) {
-  app.listen(port, () => {
+  const server = app.listen(port, () => {
     console.log(`Server in ascolto sulla porta ${port}`);
+  });
+
+  // Cloud Run manda SIGTERM e aspetta 10 secondi: finiamo le richieste in corso e chiudiamo il database.
+  process.once("SIGTERM", () => {
+    server.close(async () => {
+      try {
+        await prisma.$disconnect();
+        process.exit(0);
+      } catch (error) {
+        console.error("Errore nella chiusura del database:", error);
+        process.exit(1);
+      }
+    });
   });
 }
 
