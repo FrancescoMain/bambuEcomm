@@ -74,6 +74,32 @@ Dopo il deploy l'intestazione `x-vercel-id` delle risposte dell'API deve contene
 3. In Google Search Console invia `https://<dominio>/sitemap.xml`.
 4. (Facoltativo) In Google Merchant Center aggiungi il feed `https://<dominio>/feed/google`.
 
+## 7. Google (Cloud Run e Firebase Hosting)
+- **Servizi**: `bambu-api` e `bambu-sito` su Cloud Run in `europe-west1`, minimo 0 e massimo 1 istanza,
+  tempo limite 900 s per l'API e 60 s per il sito. Una sola istanza perché cache, stato delle importazioni
+  e limiti per IP stanno in memoria. Firebase Hosting (`firebase.json`) passa tutto al sito;
+  `firebase deploy --only hosting` a mano, solo se cambia quel file. L'API ha un indirizzo suo.
+- **Variabili dell'API**: stessi nomi della sezione 3, in un solo file nel segreto `bambu-api-env`,
+  montato in `/secrets/api.env`. Su Google `REVALIDATE_SECRET` e `CRON_SECRET` servono sempre.
+  `DATABASE_URL` con `connection_limit=10`: con 1 le richieste si metterebbero in fila.
+  `DIRECT_URL` raggiungibile via IPv4, l'unico che GitHub usa.
+- **Variabili del sito**: `HOSTING=google`, già nell'immagine; `REVALIDATE_SECRET` dal segreto
+  `bambu-revalidate`, uguale a quello dell'API.
+- **Pubblicazione**: `.github/workflows/deploy.yml` a ogni push su `main`, solo se `GCP_DEPLOY` vale `true`:
+  prove, immagini, migrazioni, API, sito. Se fallisce un passo prima che il traffico passi alla nuova API,
+  resta online la versione di prima; se fallisce il sito, l'API nuova è già online con il sito vecchio:
+  per riportarla indietro vedi «Tornare indietro». Le migrazioni applicate restano.
+  Deposito delle immagini: `bambu`. Variabili del repo: `GCP_DEPLOY`, `GCP_PROJECT_ID`, `GCP_WIF_PROVIDER`,
+  `GCP_DEPLOY_SA`, `API_PUBLIC_URL` (con `/api` finale), `SITE_URL`, `META_PIXEL_ID`. Nessun segreto su GitHub.
+- **Tornare indietro**: `gcloud run services update-traffic <servizio> --region=europe-west1 --to-revisions=<revisione>=100`;
+  le revisioni si vedono con `gcloud run revisions list`. Le migrazioni non tornano indietro: restano solo additive.
+- **Pulizia notturna**: un pianificatore chiama ogni notte alle 3 `POST https://<api>/api/cleanup-carts`
+  con `Authorization: Bearer <CRON_SECRET>`; senza `CRON_SECRET` risponde 503.
+- **Webhook di Stripe**: `https://<api>/api/webhook`, con i quattro eventi della sezione 4.
+  Ogni webhook ha la sua `STRIPE_WEBHOOK_SECRET`.
+- **Controllo**: `/api/salute` sul sito risponde 200 se sito e API sono vivi, altrimenti 503;
+  `/api/health` sull'API dice anche la revisione.
+
 ## Sicurezza: da fare subito
 - **`JWT_SECRET` mancava in produzione** (verificato l'8/10/2026): il sito vecchio firma i login con la chiave
   pubblica `your-secret-key`. Aggiungila su Vercel (Sensitive) e fai **Redeploy** della produzione attuale,
