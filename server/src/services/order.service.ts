@@ -201,19 +201,39 @@ export const buildOrderEmailData = (order: OrderForEmail): OrderData => ({
 
 /**
  * Email di conferma al cliente e notifica al negozio.
- * Restituisce false solo se l'invio al cliente è fallito con il servizio email configurato
- * (così il webhook può chiedere a Stripe di riprovare più tardi).
+ * L'ordine si prenota con `emailInviataAt` prima di inviare, così due consegne insieme
+ * dello stesso evento non mandano due email. Restituisce false solo se l'invio al cliente
+ * è fallito con il servizio email configurato (così il webhook può chiedere a Stripe di riprovare).
  */
 export const sendOrderEmails = async (orderId: number): Promise<boolean> => {
   const order = await prisma.order.findUnique({ where: { id: orderId }, include: orderEmailInclude });
   if (!order || order.emailInviataAt) return true;
   const data = buildOrderEmailData(order);
-  const customerOk = data.customerEmail ? await emailService.sendOrderConfirmationEmail(data) : true;
-  if (customerOk && emailService.isConfigured()) {
-    await prisma.order.update({ where: { id: orderId }, data: { emailInviataAt: new Date() } });
-    await emailService.sendOrderNotificationToAdmin(data);
+
+  if (!emailService.isConfigured()) {
+    if (data.customerEmail) await emailService.sendOrderConfirmationEmail(data);
+    return true;
   }
-  return customerOk || !emailService.isConfigured();
+
+  const prenotato = await prisma.order.updateMany({
+    where: { id: orderId, emailInviataAt: null },
+    data: { emailInviataAt: new Date() },
+  });
+  if (prenotato.count === 0) return true;
+
+  let customerOk = false;
+  try {
+    customerOk = data.customerEmail ? await emailService.sendOrderConfirmationEmail(data) : true;
+  } catch (err) {
+    console.error(`Invio email di conferma fallito per l'ordine ${orderId}:`, err);
+  }
+  if (!customerOk) {
+    await prisma.order.update({ where: { id: orderId }, data: { emailInviataAt: null } });
+    return false;
+  }
+
+  await emailService.sendOrderNotificationToAdmin(data);
+  return true;
 };
 
 /** Annulla un ordine rimasto in attesa di pagamento e libera il codice sconto prenotato. */
