@@ -34,6 +34,7 @@ import libriOrdiniRoutes from "./routes/libriOrdini.routes";
 import libriMagazzinoRoutes from "./routes/libriMagazzino.routes";
 import libriBolleRoutes from "./routes/libriBolle.routes";
 import libriUsatiRoutes from "./routes/libriUsati.routes";
+import cronRoutes from "./routes/cron.routes";
 import { testCleanupCarts } from "./controllers/test.controller";
 import {
   authenticateToken,
@@ -93,6 +94,8 @@ app.use("/api/cart", cartRoutes);
 app.use("/api/promotions", promotionRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api", checkoutRoutes);
+// Pulizia notturna chiamabile da un pianificatore esterno (issue #15)
+app.use("/api", cronRoutes);
 app.use("/api/variants", variantRoutes);
 app.use("/api/email", emailRoutes);
 app.use("/api/dashboard", dashboardRoutes);
