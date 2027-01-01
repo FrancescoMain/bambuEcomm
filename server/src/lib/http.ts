@@ -108,8 +108,11 @@ export const revalidateStorefront = (tags: string[]): void => {
   );
 };
 
+/** Su Cloud Run (K_SERVICE) il primo valore di x-forwarded-for lo scrive chi chiama: conta l'ultimo, aggiunto da Google. */
 export const ipCliente = (req: Request): string => {
-  throw new Error("Da implementare");
+  const valori = String(req.headers["x-forwarded-for"] || "").split(",");
+  const valore = process.env.K_SERVICE ? valori[valori.length - 1] : valori[0];
+  return valore.trim() || req.socket.remoteAddress || "unknown";
 };
 
 /**
@@ -119,10 +122,7 @@ export const ipCliente = (req: Request): string => {
 export const rateLimit = (max: number, windowMs: number): RequestHandler => {
   const hits = new Map<string, number[]>();
   return (req, res, next) => {
-    const ip =
-      String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() ||
-      req.socket.remoteAddress ||
-      "unknown";
+    const ip = ipCliente(req);
     const now = Date.now();
     const recent = (hits.get(ip) || []).filter((t) => now - t < windowMs);
     if (recent.length >= max) {
