@@ -2,10 +2,10 @@ import { Request, Response } from "express";
 import { PrismaClient } from "@prisma/client";
 import * as XLSX from "xlsx";
 import { parse } from "csv-parse/sync";
-import { v4 as uuidv4 } from "uuid";
+import { v4 as uuidv4, validate } from "uuid";
 
 import prisma from "../lib/prisma";
-import { runInBackground, revalidateStorefront } from "../lib/http";
+import { revalidateStorefront } from "../lib/http";
 import { invalidateCategoryCache } from "../lib/catalog";
 
 /** Prezzo da CSV/Excel: accetta "12,50", "1.234,50", "12.5", "€ 9,90" */
@@ -50,14 +50,16 @@ export const importProducts = async (
     res.json({ jobId: activeJobId, alreadyActive: true });
     return;
   }
-  // Genera un jobId e restituiscilo subito
-  const jobId = uuidv4();
+  // Usa il jobId scelto da chi chiama, se è un UUID valido
+  const jobIdRichiesto = req.body?.jobId;
+  const jobId =
+    typeof jobIdRichiesto === "string" && validate(jobIdRichiesto)
+      ? jobIdRichiesto
+      : uuidv4();
   importJobStatus[jobId] = { progress: 0, status: "pending" };
-  res.json({ jobId });
 
-  // Esegui l'import in background
-  // waitUntil: su Vercel la funzione resta attiva finché l'import non termina
-  runInBackground((async () => {
+  // Su Cloud Run la CPU si ferma con la risposta: l'import finisce prima
+  await (async () => {
     try {
       const file = req.file!;
       importJobStatus[jobId].status = "processing";
@@ -354,7 +356,8 @@ export const importProducts = async (
         message: (error as Error).message,
       };
     }
-  })());
+  })();
+  res.json({ jobId });
 };
 
 // Endpoint: GET /api/products/import/status?jobId=...
