@@ -143,7 +143,16 @@ if (!process.env.VERCEL) {
   });
 
   // Cloud Run manda SIGTERM e aspetta 10 secondi: finiamo le richieste in corso e chiudiamo il database.
+  // Dopo il SIGTERM ogni connessione si chiude appena finita la sua risposta.
+  server.on("request", (_req, res) => {
+    res.on("close", () => {
+      if (!server.listening) setImmediate(() => server.closeIdleConnections());
+    });
+  });
+
   process.once("SIGTERM", () => {
+    // Le connessioni che non finiscono (socket muti, corpi a metà) si chiudono prima del limite di Cloud Run.
+    setTimeout(() => server.closeAllConnections(), 8000).unref();
     server.close(async () => {
       try {
         await prisma.$disconnect();
